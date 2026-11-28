@@ -51,6 +51,39 @@ public class ManifestRepository {
                 e.chunkCount());
     }
 
+    /**
+     * Writes the entry and, in the same statement, drops every other version of that document. For documents that
+     * keep a single version (static ingestion), so an update leaves one manifest row, not one per version. Dynamic
+     * ingestion keeps old versions and uses {@link #upsert}.
+     */
+    public void replace(ManifestEntry e) {
+        jdbc.update(
+                """
+                with dropped as (
+                    delete from ingestion_manifest where doc_id = ? and table_name = ? and version <> ?
+                )
+                insert into ingestion_manifest
+                    (doc_id, version, source, source_type, checksum, embedding_model, table_name, chunk_count,
+                     ingested_at)
+                values (?, ?, ?, ?, ?, ?, ?, ?, now())
+                on conflict (doc_id, version, table_name) do update set
+                    source = excluded.source, source_type = excluded.source_type, checksum = excluded.checksum,
+                    embedding_model = excluded.embedding_model, chunk_count = excluded.chunk_count,
+                    ingested_at = now()
+                """,
+                e.docId(),
+                e.tableName(),
+                e.version(),
+                e.docId(),
+                e.version(),
+                e.source(),
+                e.sourceType().column(),
+                e.checksum(),
+                e.embeddingModel(),
+                e.tableName(),
+                e.chunkCount());
+    }
+
     public List<ManifestEntry> findAll() {
         return jdbc.query("select * from ingestion_manifest order by doc_id, version", ROW);
     }
@@ -69,16 +102,39 @@ public class ManifestRepository {
         return jdbc.update("delete from ingestion_manifest where doc_id = ? and table_name = ?", docId, tableName);
     }
 
+    /**
+     * @param orphanedVectors vectors with no manifest row, or staged vectors a write left behind
+     * @param drift chunks that differ between manifest and store, summed per document, so a document with too many
+     *     chunks cannot hide another with too few. Zero means they agree
+     */
     public record Reconciliation(
-            VectorIndex index, int manifestEntries, int manifestChunks, int actualChunks, int drift) {}
+            VectorIndex index,
+            int manifestEntries,
+            int manifestChunks,
+            int actualChunks,
+            int orphanedVectors,
+            int drift) {}
 
     public Reconciliation reconcile(VectorIndex index, ChunkQueries chunks) {
-        List<ManifestEntry> rows =
-                jdbc.query("select * from ingestion_manifest where table_name = ?", ROW, index.tableName());
-        int manifestChunks = rows.stream().mapToInt(ManifestEntry::chunkCount).sum();
-        int actualChunks = jdbc.queryForObject("select count(*) from " + index.tableName(), Integer.class);
-        int drift = manifestChunks == actualChunks ? 0 : Math.abs(manifestChunks - actualChunks);
-        return new Reconciliation(index, rows.size(), manifestChunks, actualChunks, drift);
+        String table = index.tableName();
+        int manifestEntries = count("select count(*) from ingestion_manifest where table_name = ?", table);
+        int manifestChunks =
+                count("select coalesce(sum(chunk_count), 0)::int from ingestion_manifest where table_name = ?", table);
+        int actualChunks = count("select count(*) from " + table);
+        int drift = count("""
+                select coalesce(sum(abs(coalesce(m.chunks, 0) - coalesce(v.chunks, 0))), 0)::int
+                from (select doc_id, sum(chunk_count) as chunks
+                      from ingestion_manifest where table_name = ? group by doc_id) m
+                full outer join (select metadata->>'doc_id' as doc_id, count(*) as chunks
+                                 from %s group by 1) v on v.doc_id = m.doc_id
+                """.formatted(table), table);
+        return new Reconciliation(
+                index, manifestEntries, manifestChunks, actualChunks, chunks.countOrphans(index), drift);
+    }
+
+    private int count(String sql, Object... args) {
+        Integer value = jdbc.queryForObject(sql, Integer.class, args);
+        return value == null ? 0 : value;
     }
 
     public void copyForIndex(VectorIndex source, VectorIndex target) {

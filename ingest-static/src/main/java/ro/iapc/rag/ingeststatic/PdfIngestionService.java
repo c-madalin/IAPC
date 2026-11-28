@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
@@ -24,9 +25,9 @@ import ro.iapc.rag.store.VectorIndex;
 import ro.iapc.rag.store.VectorStoreProvider;
 
 /**
- * Walking-skeleton ingestion: rag-ingest's chunker, then {@link ChunkWriter} replaces the document's chunks
- * atomically. Story 1 adds structure-aware chunking with overlap (Task 1), the checksum skip (Task 2), orphan checks
- * (Task 3) and re-index (Task 4).
+ * Static PDF ingestion: rag-ingest's chunker, then {@link ChunkWriter} replaces the document's chunks atomically.
+ * A file whose checksum matches the manifest is skipped. A changed file is re-ingested as the next version and its
+ * old chunks are replaced in one step, so queries never see a mix of old and new content.
  */
 @Service
 public class PdfIngestionService {
@@ -83,15 +84,26 @@ public class PdfIngestionService {
         String docId = docIdFor(filename);
         String checksum = Checksums.sha256(pdf);
 
-        List<Document> chunks = new ChunkMetadata(docId, "1", filename, checksum, index.embeddingModel())
+        Optional<ManifestEntry> previous = manifest.findLatest(docId, index.tableName());
+        if (previous.isPresent() && isUnchanged(previous.get(), checksum, index)) {
+            log.info(
+                    "Skipped {}: unchanged since version {}",
+                    filename,
+                    previous.get().version());
+            return previous.get();
+        }
+        String version = previous.map(p -> nextVersion(p.version())).orElse("1");
+
+        List<Document> chunks = new ChunkMetadata(docId, version, filename, checksum, index.embeddingModel())
                 .applyTo(new PdfChunker(properties.chunkSize(), properties.chunkOverlap()).chunk(pdf));
 
-        // TODO(story-1-task-2): skip the file when its checksum matches the manifest.
+        // Nothing is published until the new chunks are embedded, so a failure here leaves the previous version and
+        // its manifest row as they were.
         ChunkWriter.Result written = chunkWriter.write(index, docId, chunks, ChunkWriter.Retire.DELETE);
 
         ManifestEntry entry = new ManifestEntry(
                 docId,
-                "1",
+                version,
                 filename,
                 ManifestEntry.SourceType.STATIC,
                 checksum,
@@ -99,16 +111,35 @@ public class PdfIngestionService {
                 index.tableName(),
                 chunks.size(),
                 null);
-        manifest.upsert(entry);
+        manifest.replace(entry);
         meters.counter(MetricNames.INGESTED_CHUNKS, "source_type", "static").increment(chunks.size());
         log.info(
-                "Ingested {} as {} ({} chunks into {}, {} old chunks deleted)",
+                "Ingested {} as {} version {} ({} chunks into {}, {} old chunks deleted)",
                 filename,
                 docId,
+                version,
                 written.published(),
                 index.tableName(),
                 written.retired());
         return entry;
+    }
+
+    /**
+     * True when the manifest already describes this exact file for this index and the vectors are all there. If the
+     * stored chunk count no longer matches (a crash, a manual delete), the file is ingested again.
+     */
+    private boolean isUnchanged(ManifestEntry previous, String checksum, VectorIndex index) {
+        return previous.checksum().equals(checksum)
+                && index.embeddingModel().equals(previous.embeddingModel())
+                && chunkQueries.countByDocId(index, previous.docId()) == previous.chunkCount();
+    }
+
+    static String nextVersion(String previous) {
+        try {
+            return String.valueOf(Integer.parseInt(previous) + 1);
+        } catch (NumberFormatException e) {
+            return previous + ".1";
+        }
     }
 
     /** Result of deleting a static document and checking for leftover vectors. */

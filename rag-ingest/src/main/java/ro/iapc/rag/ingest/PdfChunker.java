@@ -1,87 +1,78 @@
 package ro.iapc.rag.ingest;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.reader.pdf.PagePdfDocumentReader;
 import org.springframework.core.io.Resource;
 import ro.iapc.rag.common.MetadataKeys;
 
 /**
- * Turns one PDF into chunks with {@code page} and {@code chunk_index} set, numbered from 0 in reading order. Both
- * ingestion services use it, so local and remote PDFs are chunked the same way. Callers add the document-level keys
- * with {@link ChunkMetadata}.
+ * Turns one PDF into chunks with {@code page} (1-based) and {@code chunk_index} set, numbered from 0 in reading order
+ * across the whole document. Both ingestion services use it, so local and remote PDFs are chunked the same way.
+ * Callers add the document-level keys with {@link ChunkMetadata}.
  *
- * <p>Text is split within each page into overlapping word windows.
+ * <p>Text is read page by page with PDFBox's {@link PDFTextStripper} in content-stream order. That keeps a
+ * multi-column page in column order and each table row on one line. Spring AI's {@code PagePdfDocumentReader} lays
+ * the page out line by line instead, which puts both columns on the same line and interleaves their sentences.
+ * {@link TextChunker} then splits each page into overlapping chunks, so a chunk never spans two pages and its
+ * {@code page} is exact.
  */
 public class PdfChunker {
 
-    private final int chunkSize;
-    private final int chunkOverlap;
+    private final TextChunker textChunker;
 
-    /** @param chunkSize target chunk size in words */
+    /** Chunks without overlap. */
     public PdfChunker(int chunkSize) {
         this(chunkSize, 0);
     }
 
+    /**
+     * @param chunkSize maximum words per chunk
+     * @param chunkOverlap words shared by consecutive chunks of a page; smaller than chunkSize
+     */
     public PdfChunker(int chunkSize, int chunkOverlap) {
-        if (chunkSize <= 0) {
-            throw new IllegalArgumentException("chunkSize must be positive, got " + chunkSize);
-        }
-        if (chunkOverlap < 0) {
-            throw new IllegalArgumentException("chunkOverlap must not be negative, got " + chunkOverlap);
-        }
-        if (chunkOverlap >= chunkSize) {
-            throw new IllegalArgumentException("chunkOverlap must be smaller than chunkSize");
-        }
-        this.chunkSize = chunkSize;
-        this.chunkOverlap = chunkOverlap;
+        this.textChunker = new TextChunker(chunkSize, chunkOverlap);
     }
 
     public List<Document> chunk(Resource pdf) {
-        List<Document> pages = new PagePdfDocumentReader(pdf).read();
+        List<String> pages = readPages(pdf);
         List<Document> chunks = new ArrayList<>();
-        for (Document page : pages) {
-            String text = page.getText();
-            if (text == null || text.isBlank()) {
-                continue;
-            }
-            Object pageNumber = page.getMetadata().getOrDefault(PagePdfDocumentReader.METADATA_START_PAGE_NUMBER, 0);
-            for (String chunkText : split(text, chunkSize, chunkOverlap)) {
-                Map<String, Object> metadata = new LinkedHashMap<>();
-                metadata.put(MetadataKeys.PAGE, pageNumber);
-                chunks.add(Document.builder().text(chunkText).metadata(metadata).build());
+        int index = 0;
+        for (int page = 0; page < pages.size(); page++) {
+            for (String text : textChunker.split(pages.get(page))) {
+                Map<String, Object> metadata = new HashMap<>();
+                metadata.put(MetadataKeys.PAGE, page + 1);
+                metadata.put(MetadataKeys.CHUNK_INDEX, index++);
+                chunks.add(Document.builder().text(text).metadata(metadata).build());
             }
         }
-        for (int i = 0; i < chunks.size(); i++) {
-            var metadata = chunks.get(i).getMetadata();
-            metadata.put(MetadataKeys.CHUNK_INDEX, i);
+        if (chunks.isEmpty()) {
+            throw new IllegalStateException("No text found in " + pdf.getDescription() + " (a scanned PDF needs OCR)");
         }
         return chunks;
     }
 
-    static List<String> split(String text, int chunkSize, int chunkOverlap) {
-        if (chunkSize <= 0 || chunkOverlap < 0 || chunkOverlap >= chunkSize) {
-            throw new IllegalArgumentException("chunk size and overlap are invalid");
-        }
-        String normalized = text.replace('\u00A0', ' ').replaceAll("\\s+", " ").trim();
-        if (normalized.isEmpty()) {
-            return List.of();
-        }
-
-        List<String> words = Arrays.asList(normalized.split(" "));
-        List<String> chunks = new ArrayList<>();
-        int step = chunkSize - chunkOverlap;
-        for (int start = 0; start < words.size(); start += step) {
-            int end = Math.min(start + chunkSize, words.size());
-            chunks.add(String.join(" ", words.subList(start, end)));
-            if (end == words.size()) {
-                break;
+    private static List<String> readPages(Resource pdf) {
+        try (PDDocument document = Loader.loadPDF(pdf.getContentAsByteArray())) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            // A blank line between paragraphs, which TextChunker uses as a block boundary.
+            stripper.setParagraphEnd("\n");
+            List<String> pages = new ArrayList<>();
+            for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                stripper.setStartPage(page);
+                stripper.setEndPage(page);
+                pages.add(stripper.getText(document));
             }
+            return pages;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot read PDF " + pdf.getDescription(), e);
         }
-        return chunks;
     }
 }
