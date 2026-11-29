@@ -9,33 +9,40 @@ services wait for it to be healthy.
 
 ## Code
 
-- `PdfIngestionService`: the pipeline. Chunks with rag-ingest's `PdfChunker`, then replaces the document with
-  rag-store's `ChunkWriter` (`Retire.DELETE`).
-- rag-ingest (also yours, see its `AGENTS.md`): `PdfChunker`, `ChunkMetadata`, `Checksums`. Task 1's chunking goes
-  there, because ingest-dynamic chunks remote PDFs with the same code.
+- `PdfIngestionService`: the pipeline. Skips a file whose checksum matches the manifest, otherwise chunks it with
+  rag-ingest's `PdfChunker` as the next version, replaces the document with rag-store's `ChunkWriter`
+  (`Retire.DELETE`) and swaps its manifest row. `delete` removes the chunks and the manifest row, then counts orphans.
+- `ReindexService`: re-embeds the stored chunks into a new model's table, reconciles, then activates it.
+- rag-ingest (also yours, see its `AGENTS.md`): `PdfChunker`, `TextChunker`, `ChunkMetadata`, `Checksums`. Task 1's
+  chunking lives there, because ingest-dynamic chunks remote PDFs with the same code.
 - `StartupIndexer`: `ensureActiveIndex()` then the optional sync on startup.
-- `DocumentController`: `POST /documents/sync`, `DELETE /documents/{docId}`, `GET /manifest`.
+- `DocumentController`: `POST /documents/sync`, `DELETE /documents/{docId}` (404 for an unknown document),
+  `GET /manifest`, `GET /manifest/reconcile`, `POST /indexes/reindex?model=`.
 - From rag-store: `VectorStoreProvider` (stores per table, `createIndex`), `IndexRegistry` (`activate`),
-  `ChunkQueries` (counts, ranges), `ManifestRepository` (the `ingestion_manifest` table, shared with ingest-dynamic;
-  you still own its schema).
+  `ChunkQueries` (counts, ranges, `countOrphans`), `ManifestRepository` (the `ingestion_manifest` table, shared with
+  ingest-dynamic; you still own its schema). `replace` keeps one row per static document; `upsert` keeps every
+  version, for ingest-dynamic.
 
 ## Tasks (full criteria in docs/epic-1-tasks.md)
 
 - [ ] 1.1 Structure-aware chunking with overlap; tables and multi-column PDFs; full metadata on every chunk; chunk
-  size, overlap and model configurable; re-run creates no duplicates; manual check of 20 random chunks.
-- [ ] 1.2 Checksum comparison skips unchanged files; atomic replacement (queries never see a mix or nothing);
+  size, overlap and model configurable; re-run creates no duplicates; manual check of 20 random chunks (run
+  `scripts/sample-chunks.sh`, record the result in `docs/story-1-chunk-check.md`, then tick this).
+- [x] 1.2 Checksum comparison skips unchanged files; atomic replacement (queries never see a mix or nothing);
   failure mid-update keeps the previous version; test for the chunk count after update.
-- [ ] 1.3 Delete by `doc_id`; deleted content no longer retrieved; orphan check reports zero; deleting a missing
+- [x] 1.3 Delete by `doc_id`; deleted content no longer retrieved; orphan check reports zero; deleting a missing
   document is safe with a clear message (404 today).
-- [ ] 1.4 Manifest records doc_id, checksum, version, timestamp, model, chunk count; reconciliation script shows zero
+- [x] 1.4 Manifest records doc_id, checksum, version, timestamp, model, chunk count; reconciliation script shows zero
   drift; full re-index with a different embedding model on the sample set.
 
-Hints: atomic replacement is in place through `ChunkWriter`; Task 2 still needs the checksum skip and the chunk-count
-test. Staged chunks left by a crash carry `staged_version`, which the orphan check (Task 3) can look for. For
-re-index, re-embed the stored chunk text from the active table into `VectorStoreProvider.createIndex(model)`'s table,
-reconcile, then `IndexRegistry.activate` (docs/decisions.md, 2026-11-22).
+Hints: an orphan is a vector with no manifest row, or a staged chunk (`staged_version`) a crashed write left behind.
+`reconcile` sums the difference per document, so one document with too many chunks can't hide another with too few.
+For re-index, re-embed the stored chunk text from the active table into `VectorStoreProvider.createIndex(model)`'s
+table, reconcile, then `IndexRegistry.activate` (docs/decisions.md, 2026-11-22).
 
 ## Tests
 
-`DocumentControllerIT` (Testcontainers, fake embeddings) shows the pattern. The fixture PDF is in
-`src/test/resources/pdfs/`; add the table and multi-column PDFs there too.
+`DocumentControllerIT` and `StaticIngestionIT` (Testcontainers, fake embeddings) show the pattern.
+`StaticIngestionIT` ingests the sample set in `../resources` (table and multi-column PDFs included), and covers
+skip, update, failed update, delete and orphans, and reconcile. `PdfChunkerTest` in rag-ingest reads the table and
+multi-column fixtures from its own `src/test/resources/pdfs/`.
