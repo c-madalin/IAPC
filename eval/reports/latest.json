@@ -1,7 +1,7 @@
 {
-  "pipelineHash" : "4d89bb0566762bad",
-  "createdAt" : "2026-11-22T13:07:04.718939302Z",
-  "chatModel" : "none (retrieval only)",
+  "pipelineHash" : "714f6fa81ebae3fa",
+  "createdAt" : "2026-11-29T20:40:32.319431859Z",
+  "chatModel" : "qwen2.5:7b",
   "k" : 5,
   "stages" : {
     "expand" : null,
@@ -9,163 +9,165 @@
     "stitch" : null
   },
   "metrics" : {
-    "recall_at_k" : 1.0,
-    "mrr" : 0.9090909090909091,
-    "errors" : 0.0
+    "recall_at_k" : 0.0,
+    "mrr" : 0.0,
+    "refusal_accuracy" : 0.0,
+    "citation_faithfulness" : 0.0,
+    "errors" : 14.0
   },
   "results" : [ {
     "id" : "q01",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:scope_roles.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf", "static:compliance_responsibilities.pdf", "static:secure_development.pdf", "static:policy_incidentmanagement.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 0.5,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.088Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-6\"}\""
   }, {
     "id" : "q02",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:authentication_datahandling.pdf", "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:policy_incidentmanagement.pdf", "static:updatecycle_checklist.pdf", "static:secure_development.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.248Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-7\"}\""
   }, {
     "id" : "q03",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:authentication_datahandling.pdf", "static:scope_roles.pdf", "static:compliance_responsibilities.pdf", "static:policy_incidentmanagement.pdf", "static:updatecycle_checklist.pdf", "static:secure_development.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.255Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-8\"}\""
   }, {
     "id" : "q04",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:policy_incidentmanagement.pdf", "static:secure_development.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.260Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-9\"}\""
   }, {
     "id" : "q05",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:compliance_responsibilities.pdf", "static:authentication_datahandling.pdf", "static:policy_incidentmanagement.pdf", "static:scope_roles.pdf", "static:updatecycle_checklist.pdf", "static:secure_development.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.266Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-10\"}\""
   }, {
     "id" : "q06",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:compliance_responsibilities.pdf", "static:policy_incidentmanagement.pdf", "static:scope_roles.pdf", "static:updatecycle_checklist.pdf", "static:authentication_datahandling.pdf", "static:secure_development.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 0.5,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.272Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-11\"}\""
   }, {
     "id" : "q07",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:policy_incidentmanagement.pdf", "static:authentication_datahandling.pdf", "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:updatecycle_checklist.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.277Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-12\"}\""
   }, {
     "id" : "q08",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:scope_roles.pdf", "static:secure_development.pdf", "static:policy_incidentmanagement.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf", "static:compliance_responsibilities.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.282Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-13\"}\""
   }, {
     "id" : "q09",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:secure_development.pdf", "static:policy_incidentmanagement.pdf", "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.288Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-14\"}\""
   }, {
     "id" : "q10",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:secure_development.pdf", "static:authentication_datahandling.pdf", "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:updatecycle_checklist.pdf", "static:policy_incidentmanagement.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.293Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-15\"}\""
   }, {
     "id" : "q11",
     "answerable" : true,
-    "retrievedDocIds" : [ "static:updatecycle_checklist.pdf", "static:scope_roles.pdf", "static:compliance_responsibilities.pdf", "static:authentication_datahandling.pdf", "static:secure_development.pdf", "static:policy_incidentmanagement.pdf" ],
-    "hit" : true,
-    "reciprocalRank" : 1.0,
+    "retrievedDocIds" : [ ],
+    "hit" : false,
+    "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.300Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-16\"}\""
   }, {
     "id" : "q12",
     "answerable" : false,
-    "retrievedDocIds" : [ "static:policy_incidentmanagement.pdf", "static:compliance_responsibilities.pdf", "static:scope_roles.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf" ],
+    "retrievedDocIds" : [ ],
     "hit" : false,
     "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.305Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-17\"}\""
   }, {
     "id" : "q13",
     "answerable" : false,
-    "retrievedDocIds" : [ "static:scope_roles.pdf", "static:compliance_responsibilities.pdf", "static:policy_incidentmanagement.pdf", "static:authentication_datahandling.pdf", "static:updatecycle_checklist.pdf", "static:secure_development.pdf" ],
+    "retrievedDocIds" : [ ],
     "hit" : false,
     "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.311Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-18\"}\""
   }, {
     "id" : "q14",
     "answerable" : false,
-    "retrievedDocIds" : [ "static:scope_roles.pdf", "static:authentication_datahandling.pdf", "static:policy_incidentmanagement.pdf", "static:secure_development.pdf", "static:compliance_responsibilities.pdf", "static:updatecycle_checklist.pdf" ],
+    "retrievedDocIds" : [ ],
     "hit" : false,
     "reciprocalRank" : 0.0,
     "refused" : null,
     "topSimilarity" : null,
     "citationsGrounded" : null,
     "answer" : null,
-    "error" : null
+    "error" : "404 Not Found: \"{\"timestamp\":\"2026-11-29T20:40:32.317Z\",\"path\":\"/retrieval-pre/retrieve\",\"status\":404,\"error\":\"Not Found\",\"requestId\":\"e2fd709b-19\"}\""
   } ]
 }
