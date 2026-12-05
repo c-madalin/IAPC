@@ -32,8 +32,10 @@ Response: `answer`, `citations[]`, `refused`, `rankedChunks[]`, `topSimilarity`,
 
 `POST /retrieve`. Body `{"query", "rawFilters": {"field": ["value", ...]}, "topN", "stages"}`. Returns
 `{"chunks": [...], "normalizedQuery"}`, best first. 400 for a blank query or invalid filters. The 400 for invalid
-filters must list the valid fields (Story 3 Task 1). Only chunks with `is_latest == true` are searched; a `version`
-filter will lift that once Story 3 Task 1 parses filters. The skeleton refuses every filter.
+filters must list the valid fields (Story 3 Task 1). Without filters, only chunks with `is_latest == true` are
+searched. Until Story 3 Task 1 parses filters, two fields are accepted, each with exactly one value: `version`
+searches that version instead of the latest (Story 2 Task 2), and `doc_id` narrows the search to one document. Any
+other field is a 400. Through rag-api: `POST /api/ask?version=1&doc_id=drop:laptop-policy.md`.
 
 `GET /chunks/neighbors?docId=&version=&index=&window=1`. Chunks of the same document version with `chunkIndex`
 in `[index - window, index + window]`, ordered by index. `version` is optional; without it, chunks of every
@@ -61,8 +63,25 @@ refuses without calling the model when there are no chunks.
 
 ## ingest-dynamic (Story 2)
 
-`POST /sources` and `POST /webhooks/vendor` return 501 until Story 2 implements them. URL fetching must not ship
-before the SSRF guard (Task 4). The webhook must answer 401 on a bad HMAC signature (Task 3).
+- `POST /sources`: body `{"sources": [{"url": "https://..."}, {"repo": "owner/name", "ref": "main", "path": "docs"}]}`.
+  A `url` is a page or a remote file (HTML, PDF, Markdown or plain text). A `repo` ingests the Markdown and text
+  files in one folder of a GitHub repository (`ref` defaults to `main`, `path` to `docs`). Every source is
+  ingested now, and the response lists one result per document: `source`, `docId`, `version`, `status`
+  (`INGESTED`, `UNCHANGED` or `FAILED`), `chunks`, `error`. A failed source doesn't stop the others. 400 for an empty
+  list.
+- `DELETE /sources?docId=...`: removes every version of a dynamic document and its manifest rows. 404 if it has no
+  chunks.
+- `POST /webhooks/vendor`: header `X-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body under
+  `VENDOR_WEBHOOK_SECRET`. Body `{"id": "evt-1", "url": "..."}` or `{"id": ..., "repo": ..., "ref": ..., "path": ...}`.
+  The event id can also come in `X-Event-Id`. 401 for a missing or wrong signature, 400 for a bad body or a URL the
+  controls refuse, 202 with `{"eventId", "status": "queued", "jobId"}` when queued, 200 with `"status": "duplicate"`
+  for an event id seen within `INGEST_DEDUPE_WINDOW`.
+- `GET /jobs`, `GET /jobs/{id}`: watcher and webhook jobs, newest first: `id`, `key` (the doc id or URL),
+  `trigger` (`watcher:added`, `watcher:changed`, `watcher:deleted`, `webhook:<event id>`), `state` (`QUEUED`,
+  `RUNNING`, `RETRYING`, `DONE`, `FAILED`), `attempts`, `lastError`, `updatedAt`. Kept in memory, last 200.
+
+Chunks of dynamic documents carry `source_url` (for fetched sources), `fetched_at` and `valid_from`. Pages and
+Markdown have no `page`. Doc ids are `web:<normalized URL>`, `repo:<owner>/<repo>/<path>` and `drop:<file name>`.
 
 ## Through the gateway
 

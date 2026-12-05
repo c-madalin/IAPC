@@ -50,6 +50,16 @@
             <artifactId>rag-ingest</artifactId>
         </dependency>
         <dependency>
+            <!-- Fetches URLs. Its DnsResolver hook lets the SSRF guard pick the address the connection uses. -->
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
+        <dependency>
+            <!-- For jsoup, which cleans HTML. The Spring AI BOM manages this artifact's version; Boot doesn't manage jsoup. -->
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-jsoup-document-reader</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
@@ -57,6 +67,17 @@
         <dependency>
             <groupId>ro.iapc</groupId>
             <artifactId>rag-test-support</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Only ingest-static runs Flyway in the stack; the tests need the manifest table too. -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
