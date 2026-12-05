@@ -45,7 +45,9 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
   explicit routes.
 - ingest-dynamic keeps its job queue and webhook event ids in memory. A restart loses queued retries and forgets
   which events it has seen. The drop folder recovers on the next scan; a lost webhook needs the vendor to resend.
-- Re-indexing (Story 1 Task 4) copies only `is_latest` chunks, so older versions of dynamic documents don't move to
-  the new model's table.
+- Re-indexing (Story 1 Task 4) refuses to run once a dynamic document has more than one version.
+  `ReindexService` copies only `is_latest` chunks, but `ManifestRepository.copyForIndex` copies every manifest row,
+  so the new table shows drift and isn't activated. Re-index needs to copy old versions too, or copy only the
+  latest manifest rows. Story 1 owner
 - Chunks of web pages and Markdown have no `page`, and retrieval-post's citation header prints `page: null` for
   them (Story 4 Task 3).
