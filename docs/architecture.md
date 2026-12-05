@@ -77,10 +77,32 @@ and their dimensions are listed in `rag.store.models`.
 
 Every chunk carries the keys in `MetadataKeys`: `doc_id`, `version`, `source`, `page`, `chunk_index`, `checksum`,
 `is_latest`, `valid_from`, `embedding_model`, and for web sources `source_url` and `fetched_at`. ingest-static uses
-`static:<filename>` as the `doc_id`; ingest-dynamic uses `web:<normalized URL>` and `repo:<owner>/<repo>/<path>`.
+`static:<filename>` as the `doc_id`; ingest-dynamic uses `web:<normalized URL>`, `repo:<owner>/<repo>/<path>` and
+`drop:<file name>`.
 
 Both ingestion services chunk with the `rag-ingest` library (`PdfChunker`, `ChunkMetadata`, `Checksums`), so a
 remote PDF is chunked the same way as a local one.
+
+## Dynamic ingestion (Story 2)
+
+ingest-dynamic has three ways in: `POST /sources` (synchronous), `POST /webhooks/vendor` and the drop folder
+watcher. The last two go through an in-memory job queue that drops duplicates and retries failures with backoff.
+
+Every fetch goes through `SafeFetcher`, which follows no redirects by itself:
+
+1. `UrlGuard.checkUrl` refuses anything but `https` (when `https-only` is on), URLs with user info, and hosts off
+   the allowlist.
+2. The HTTP client (Apache HttpClient 5) resolves the host through `UrlGuard.resolve`. That resolves once, refuses
+   the host if any address is loopback, private, link-local (the cloud metadata address), CGNAT, multicast or IPv6
+   unique local, and hands those same addresses to the connection. A DNS answer can't change between check and
+   connect.
+3. The response must have an allowed content type, and the body is read with a byte limit and a time limit.
+4. A redirect goes back to step 1 with the new URL, up to `max-redirects` hops.
+
+`ContentSanitizer` turns HTML into text without scripts, styles, frames, forms or page chrome (navigation, headers,
+footers, sidebars, cookie banners) and strips active HTML from Markdown. The text is chunked with rag-ingest's
+`TextChunker`, and PDFs with `PdfChunker`. `ChunkWriter` writes each new version with `Retire.FLAG`, so older
+versions stay searchable with an explicit `version` filter.
 
 ## Observability
 
