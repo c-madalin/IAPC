@@ -49,6 +49,18 @@ history.
   `docs/` in the same commit. Both rules are in `AGENTS.md`. The repo copy of `unslop` drops
   `disable-model-invocation` so agents can load it themselves.
 
+- 2026-12-05. The table and multi-column fixture PDFs moved from `resources/` to
+  `ingest-static/src/test/resources/sample-set/`. The running stack and the eval ingest `resources/`, and the
+  multi-column fixture's password and MFA rules ranked above the handbook on q01 and q02, which dropped MRR from
+  0.909 to 0.803. `StaticIngestionIT` still ingests a sample set with a table PDF and a multi-column PDF end to end,
+  which is Story 1 Task 1's criterion. The Story 1 owner agreed.
+
+- 2026-12-05. `eval/baseline.json` moved to a full run with `qwen2.5:7b` on the six handbook PDFs: recall@5 1.0, MRR
+  0.864, refusal accuracy 1.0, citation faithfulness 1.0. The old baseline was retrieval only and predates Story 1's
+  overlapping chunks. MRR is 0.045 lower because of q07 alone: the expected `policy_incidentmanagement.pdf` chunk
+  now ranks second behind an `authentication_datahandling.pdf` chunk that also forbids personal email (similarity
+  0.545 against 0.543). Refusal accuracy and citation faithfulness are now gated too.
+
 ### 2026-11-22: shared groundwork for parallel story work
 
 Agreed by the whole team before the stories split up. The groundwork lands in one PR, so every story builds on the

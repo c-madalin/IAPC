@@ -10,7 +10,6 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Story owners and their GitHub handles | `.github/CODEOWNERS` is fully commented out with `<story-N-owner>` and `<infra-owner-N>` placeholders | team |
 | Who takes two stories | README module table says "Story N" only | team |
 | Branch protection | Not enabled yet. Settings in `docs/branch-protection.md`; needs the repo admin (c-madalin) | repo admin |
-| First full eval report and baseline | `eval/baseline.json` currently comes from a retrieval-only run (no chat model). Run `make eval` with `qwen2.5:7b` on a GPU machine, then `make eval-baseline`, so refusal and faithfulness are gated too | Story 4 |
 | Numeric targets to agree with the product owner | Watcher latency (30 s proposed), ReDoS time limit, multi-query latency and token caps, similarity threshold, eval tolerance (0.02) | each story owner |
 | Second embedding model for the re-index demo | `mxbai-embed-large` (1024 dims) is listed in `rag.store.models` as a candidate | Story 1 |
 | Golden set size | 14 starter questions in `eval/data/golden-set.json`; Story 4 Task 4 needs at least 30 including unanswerable ones | Story 4 |

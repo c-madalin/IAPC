@@ -78,9 +78,9 @@ traces and logs over OTLP. `scripts/gen-dashboards.py` generates two Grafana das
 stores the hash from `scripts/pipeline-hash.py`. That hash covers the pipeline modules' main code, every
 `pom.xml`, `resources/` and the golden set. `eval/baseline.json` is the reference CI compares against.
 
-The committed baseline comes from a retrieval-only run with `nomic-embed-text`, with recall@5 = 1.0 and
-MRR = 0.909. With only six documents, recall@5 is close to guaranteed. A full run with `qwen2.5:7b` is still to do
-(see [open-items.md](open-items.md)).
+The committed baseline comes from a full run with `qwen2.5:7b` and `nomic-embed-text` on 2026-12-05: recall@5 = 1.0,
+MRR = 0.864, refusal accuracy = 1.0 and citation faithfulness = 1.0. With only six documents, recall@5 is close to
+guaranteed. The first baseline was retrieval only (MRR = 0.909); [decisions.md](decisions.md) explains the move.
 
 ## CI and repository files
 
