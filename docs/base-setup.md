@@ -30,7 +30,7 @@ The Maven wrapper pins Maven 3.9.16, so nobody needs Maven installed.
 | `api-gateway` | 8080 | Routes `/api/**` to rag-api and `/<service-id>/**` to every service registered in Eureka |
 | `rag-api` | 8081 | `POST /api/ask`. Calls retrieval-pre, then retrieval-post, and records per-stage timings |
 | `ingest-static` | 8082 | Story 1. Page-based PDF ingestion, delete by `doc_id`, the manifest, Flyway, and creation of the first vector index on startup |
-| `ingest-dynamic` | 8083 | Story 2. `POST /sources` and `POST /webhooks/vendor` return 501 until the SSRF guard exists |
+| `ingest-dynamic` | 8083 | Story 2. Web, remote file and GitHub docs ingestion behind an SSRF guard, version history, a drop-folder watcher and a signed vendor webhook |
 | `retrieval-pre` | 8084 | Story 3. `POST /retrieve` runs a plain similarity search; `GET /chunks/neighbors` returns adjacent chunks |
 | `retrieval-post` | 8085 | Story 4. `POST /answer` builds cited context blocks and calls the chat model |
 | `eval` | none | Command-line harness that runs the golden set through the gateway |

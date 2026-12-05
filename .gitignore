@@ -21,6 +21,9 @@ replay_pid*
 
 # Runtime
 logs/
+# ingest-dynamic's drop folder (Story 2 Task 3): keep the folder, not what people drop in.
+watch/*
+!watch/.gitkeep
 *.log
 
 # OS

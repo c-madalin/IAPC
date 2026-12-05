@@ -1,6 +1,8 @@
 package ro.iapc.rag.retrieval.pre;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -27,11 +29,14 @@ public class RetrievalService {
     private static final Logger log = LoggerFactory.getLogger(RetrievalService.class);
 
     /**
-     * Applied to every search, so old versions and chunks that are still being written stay out of results.
-     * TODO(story-3-task-1): drop it when the request filters on {@code version}, and AND it with the parsed filters.
+     * Applied to every search without a {@code version} filter, so old versions and chunks that are still being
+     * written stay out of results.
      */
     static final Filter.Expression LATEST_ONLY =
             new FilterExpressionBuilder().eq(MetadataKeys.IS_LATEST, true).build();
+
+    /** The only filters accepted until Story 3 Task 1 parses the rest. Story 2 Task 2 needs both. */
+    static final Set<String> VERSION_FILTERS = Set.of(MetadataKeys.VERSION, MetadataKeys.DOC_ID);
 
     private final VectorStoreProvider stores;
     private final ChunkQueries chunkQueries;
@@ -50,11 +55,7 @@ public class RetrievalService {
         if (request.query() == null || request.query().isBlank()) {
             throw new IllegalArgumentException("query must not be blank");
         }
-        if (request.rawFilters() != null && !request.rawFilters().isEmpty()) {
-            // TODO(story-3-task-1): parse into a validated filter object instead of refusing.
-            throw new IllegalArgumentException("Metadata filters are not supported yet. Got: "
-                    + request.rawFilters().keySet());
-        }
+        Filter.Expression filter = filterFor(request.rawFilters());
         int topN = Math.min(request.topN() == null ? properties.defaultTopN() : request.topN(), properties.maxTopN());
         String normalized = request.query().strip();
 
@@ -66,13 +67,50 @@ public class RetrievalService {
                                 .query(normalized)
                                 .topK(topN)
                                 .similarityThresholdAll()
-                                .filterExpression(LATEST_ONLY)
+                                .filterExpression(filter)
                                 .build())
                         .stream()
                         .map(ChunkMapper::toChunk)
                         .toList());
         log.info("Retrieved {} chunks for query of {} chars (topN={})", chunks.size(), normalized.length(), topN);
         return new RetrieveResponse(chunks, normalized);
+    }
+
+    /**
+     * Builds the search filter. No filter means the latest version only. {@code version} (one value) searches that
+     * version instead, which is how older content of a dynamic document is reached (Story 2 Task 2), and
+     * {@code doc_id} (one value) narrows to one document. Chunks still being written have no {@code version}, so a
+     * version filter never matches them. Any other field is refused.
+     *
+     * <p>TODO(story-3-task-1): replace with the validated filter parser and AND the default with the parsed filters.
+     */
+    static Filter.Expression filterFor(Map<String, List<String>> rawFilters) {
+        if (rawFilters == null || rawFilters.isEmpty()) {
+            return LATEST_ONLY;
+        }
+        for (String field : rawFilters.keySet()) {
+            if (!VERSION_FILTERS.contains(field)) {
+                throw new IllegalArgumentException("Unsupported filter field: " + field + ". Valid fields: "
+                        + VERSION_FILTERS.stream().sorted().toList());
+            }
+        }
+        FilterExpressionBuilder b = new FilterExpressionBuilder();
+        String version = single(rawFilters, MetadataKeys.VERSION);
+        String docId = single(rawFilters, MetadataKeys.DOC_ID);
+        FilterExpressionBuilder.Op base =
+                version != null ? b.eq(MetadataKeys.VERSION, version) : b.eq(MetadataKeys.IS_LATEST, true);
+        return (docId == null ? base : b.and(base, b.eq(MetadataKeys.DOC_ID, docId))).build();
+    }
+
+    private static String single(Map<String, List<String>> rawFilters, String field) {
+        List<String> values = rawFilters.get(field);
+        if (values == null) {
+            return null;
+        }
+        if (values.size() != 1 || values.getFirst() == null || values.getFirst().isBlank()) {
+            throw new IllegalArgumentException("Filter " + field + " takes exactly one value, got " + values);
+        }
+        return values.getFirst().strip();
     }
 
     /** Chunks around {@code index} in the same document version, for neighbor stitching in retrieval-post. */

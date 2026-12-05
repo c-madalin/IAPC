@@ -107,8 +107,16 @@ services:
       EUREKA_INSTANCE_HOSTNAME: ingest-dynamic
       VENDOR_WEBHOOK_SECRET: ${VENDOR_WEBHOOK_SECRET:?set VENDOR_WEBHOOK_SECRET in .env}
       INGEST_BLOCK_PRIVATE_NETWORKS: ${INGEST_BLOCK_PRIVATE_NETWORKS:-true}
+      INGEST_ALLOWED_DOMAINS: ${INGEST_ALLOWED_DOMAINS:-en.wikipedia.org,www.cisa.gov,api.github.com,raw.githubusercontent.com}
+      INGEST_MAX_BYTES: ${INGEST_MAX_BYTES:-10485760}
+      INGEST_WATCH_DIR: /app/watch
+      INGEST_WATCH_INTERVAL: ${INGEST_WATCH_INTERVAL:-10s}
+      CHUNK_SIZE: ${CHUNK_SIZE:-400}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-50}
     volumes:
       - ./resources:/app/resources:ro
+      # Story 2 Task 3 drop folder. Read-only: the watcher never changes what people drop in.
+      - ./watch:/app/watch:ro
     depends_on: &after-ingest-static
       eureka-server: { condition: service_healthy }
       # required: false: with `make dev svc=ingest-static` this container is absent and the host process replaces it.

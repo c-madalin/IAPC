@@ -1,6 +1,6 @@
 {
-  "pipelineHash" : "a47c8e4a255717d3",
-  "createdAt" : "2026-12-05T11:01:44.024195Z",
+  "pipelineHash" : "94484878abe49be5",
+  "createdAt" : "2026-12-05T11:29:57.731312Z",
   "chatModel" : "qwen2.5:7b",
   "k" : 5,
   "stages" : {
@@ -57,7 +57,7 @@
     "refused" : false,
     "topSimilarity" : 0.6490308940410614,
     "citationsGrounded" : true,
-    "answer" : "The NIST Cybersecurity Framework defines the following five functions: Identify, Protect, Detect, Respond, Recover. [source: compliance_responsibilities.pdf, version: 1, page: 1]",
+    "answer" : "The NIST Cybersecurity Framework defines the following five functions: Identify, Protect, Detect, Respond, and Recover. [source: compliance_responsibilities.pdf, version: 1, page: 1]",
     "error" : null
   }, {
     "id" : "q05",
