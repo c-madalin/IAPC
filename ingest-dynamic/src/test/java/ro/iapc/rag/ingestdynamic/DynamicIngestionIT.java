@@ -120,6 +120,14 @@ class DynamicIngestionIT {
                  {"name":"guides","path":"docs/guides","type":"dir","download_url":null},
                  {"name":"faq.md","path":"docs/faq.md","type":"file","download_url":"%1$s/raw/faq.md"}]
                 """.formatted(BASE).getBytes()));
+        // A second copy of the handbook listing, so the null-source test doesn't ingest doc ids that the batch test
+        // expects to find new. JUnit doesn't run the methods in source order.
+        SERVER.createContext(
+                "/repos/acme/blank-url/contents/docs",
+                ex -> respond(ex, 200, "application/json", """
+                [{"name":"setup.md","path":"docs/setup.md","type":"file","download_url":"%1$s/raw/setup.md"},
+                 {"name":"faq.md","path":"docs/faq.md","type":"file","download_url":"%1$s/raw/faq.md"}]
+                """.formatted(BASE).getBytes()));
         SERVER.createContext("/raw/setup.md", ex -> respond(ex, 200, "text/plain; charset=utf-8", """
                 # Setup
                 Install the agent. <script>alert(1)</script>Rotate keys every 90 days.
@@ -276,7 +284,7 @@ class DynamicIngestionIT {
     @Test
     void aNullSourceFailsAloneAndABlankUrlBesideARepoCountsAsARepo() {
         String body = """
-                {"sources":[null,{"url":"","repo":"acme/handbook"},{"url":"%s/page.html"}]}
+                {"sources":[null,{"url":"","repo":"acme/blank-url"},{"url":"%s/page.html?from=null-source"}]}
                 """.formatted(BASE);
 
         assertThat(mvc.post()
@@ -288,8 +296,10 @@ class DynamicIngestionIT {
                 .satisfies(json -> {
                     json.assertThat().extractingPath("$[0].status").isEqualTo("FAILED");
                     json.assertThat().extractingPath("$[0].error").asString().contains("null");
-                    json.assertThat().extractingPath("$[1].docId").isEqualTo("repo:acme/handbook/docs/setup.md");
-                    json.assertThat().extractingPath("$[3].docId").isEqualTo("web:" + BASE + "/page.html");
+                    json.assertThat().extractingPath("$[1].docId").isEqualTo("repo:acme/blank-url/docs/setup.md");
+                    json.assertThat()
+                            .extractingPath("$[3].docId")
+                            .isEqualTo("web:" + BASE + "/page.html?from=null-source");
                     json.assertThat().extractingPath("$[*].cause").asArray().isEmpty();
                 });
     }
