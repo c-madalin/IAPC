@@ -7,6 +7,18 @@ package ro.iapc.rag.ingestdynamic;
  */
 public record SourceSpec(String url, String repo, String ref, String path) {
 
+    /** Blank fields become null, so every caller can test for presence with {@code != null}. */
+    public SourceSpec {
+        url = blankToNull(url);
+        repo = blankToNull(repo);
+        ref = blankToNull(ref);
+        path = blankToNull(path);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
     public static SourceSpec ofUrl(String url) {
         return new SourceSpec(url, null, null, null);
     }

@@ -28,6 +28,11 @@ public final class DocIds {
         return "drop:" + fileName;
     }
 
+    /** True for ids this service creates: {@code web:}, {@code repo:} or {@code drop:}. */
+    public static boolean isDynamic(String docId) {
+        return docId != null && (docId.startsWith("web:") || docId.startsWith("repo:") || docId.startsWith("drop:"));
+    }
+
     /** Throws {@link IllegalArgumentException} unless {@code repo} looks like {@code owner/name}. */
     public static String checkRepo(String repo) {
         if (repo == null || !REPO.matcher(repo).matches() || repo.contains("..")) {

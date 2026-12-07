@@ -47,7 +47,7 @@ class DropFolderWatcherTest {
 
         DropFolderWatcher.Changes first = watcher.scan();
         assertThat(first.added()).containsExactly(notes);
-        verify(jobs).submit(eq("drop:notes.md"), eq("watcher:added"), any());
+        verify(jobs).submit(eq("ingest:drop:notes.md"), eq("watcher:added"), any());
 
         assertThat(watcher.scan().isEmpty()).isTrue();
 
@@ -55,12 +55,12 @@ class DropFolderWatcherTest {
         Files.setLastModifiedTime(notes, FileTime.from(Instant.now().plusSeconds(5)));
         DropFolderWatcher.Changes second = watcher.scan();
         assertThat(second.changed()).containsExactly(notes);
-        verify(jobs).submit(eq("drop:notes.md"), eq("watcher:changed"), any());
+        verify(jobs).submit(eq("ingest:drop:notes.md"), eq("watcher:changed"), any());
 
         Files.delete(notes);
         DropFolderWatcher.Changes third = watcher.scan();
         assertThat(third.deleted()).containsExactly("notes.md");
-        verify(jobs).submit(eq("drop:notes.md"), eq("watcher:deleted"), any());
+        verify(jobs).submit(eq("delete:drop:notes.md"), eq("watcher:deleted"), any());
     }
 
     @Test
@@ -68,7 +68,41 @@ class DropFolderWatcherTest {
         when(ingestion.droppedFileNames()).thenReturn(Set.of("old.pdf"));
 
         assertThat(watcher.scan().deleted()).containsExactly("old.pdf");
-        verify(jobs).submit(eq("drop:old.pdf"), eq("watcher:deleted"), any());
+        verify(jobs).submit(eq("delete:drop:old.pdf"), eq("watcher:deleted"), any());
+    }
+
+    @Test
+    void aFileThatGrowsPastTheLimitIsSkippedButNotDeleted() throws Exception {
+        DropFolderWatcher small = new DropFolderWatcher(
+                TestProperties.defaults()
+                        .watchDir(folder.toString())
+                        .maxBytes(20)
+                        .build(),
+                ingestion,
+                jobs);
+        Path notes = Files.writeString(folder.resolve("notes.md"), "# short");
+        assertThat(small.scan().added()).containsExactly(notes);
+
+        Files.writeString(notes, "# now well over the twenty byte limit");
+        Files.setLastModifiedTime(notes, FileTime.from(Instant.now().plusSeconds(5)));
+        assertThat(small.scan().isEmpty()).isTrue();
+        verify(jobs, never()).submit(eq("delete:drop:notes.md"), anyString(), any());
+    }
+
+    @Test
+    void anOversizedFileListedInTheManifestIsNotDeletedOnTheFirstScan() throws Exception {
+        when(ingestion.droppedFileNames()).thenReturn(Set.of("big.md"));
+        Files.writeString(folder.resolve("big.md"), "x".repeat(64));
+        DropFolderWatcher small = new DropFolderWatcher(
+                TestProperties.defaults()
+                        .watchDir(folder.toString())
+                        .maxBytes(20)
+                        .build(),
+                ingestion,
+                jobs);
+
+        assertThat(small.scan().isEmpty()).isTrue();
+        verify(jobs, never()).submit(anyString(), anyString(), any());
     }
 
     @Test

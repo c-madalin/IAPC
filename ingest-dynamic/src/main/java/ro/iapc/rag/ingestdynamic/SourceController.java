@@ -102,7 +102,7 @@ public class SourceController {
             log.info("Ignored repeated vendor event {}", eventId);
             return ResponseEntity.ok(Map.of("eventId", eventId, "status", "duplicate"));
         }
-        return jobs.submit(source.describe(), "webhook:" + eventId, () -> ingestion.ingest(source))
+        return jobs.submit(source.describe(), "webhook:" + eventId, () -> ingestion.ingestOrThrow(source))
                 .<ResponseEntity<Map<String, Object>>>map(job -> ResponseEntity.status(HttpStatus.ACCEPTED)
                         .body(Map.of("eventId", eventId, "status", "queued", "jobId", job.id())))
                 .orElseGet(() -> ResponseEntity.ok(Map.of("eventId", eventId, "status", "duplicate")));

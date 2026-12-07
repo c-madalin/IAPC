@@ -79,6 +79,9 @@ public class DropFolderWatcher {
         missingLogged = false;
         Map<String, Snapshot> current = new HashMap<>();
         Map<String, Path> paths = new HashMap<>();
+        // Present but not ingested. Kept out of the deletion pass, so growing past the limit doesn't delete the
+        // versions already stored.
+        Set<String> oversized = new HashSet<>();
         try (Stream<Path> files = Files.list(folder)) {
             for (Path file : (Iterable<Path>) files::iterator) {
                 String name = file.getFileName().toString();
@@ -91,6 +94,7 @@ public class DropFolderWatcher {
                 }
                 if (attributes.size() > maxBytes) {
                     log.warn("Skipped {}: {} bytes is over the limit of {}", name, attributes.size(), maxBytes);
+                    oversized.add(name);
                     continue;
                 }
                 current.put(
@@ -121,6 +125,7 @@ public class DropFolderWatcher {
             firstScan = false;
         }
         gone.removeAll(current.keySet());
+        gone.removeAll(oversized);
         List<String> deleted = gone.stream().sorted().toList();
         known = current;
 
@@ -132,7 +137,7 @@ public class DropFolderWatcher {
         }
         for (String name : deleted) {
             String docId = DocIds.drop(name);
-            jobs.submit(docId, "watcher:deleted", () -> ingestion.delete(docId));
+            jobs.submit("delete:" + docId, "watcher:deleted", () -> ingestion.delete(docId));
         }
         Changes changes = new Changes(added, changed, deleted);
         if (!changes.isEmpty()) {
@@ -148,7 +153,9 @@ public class DropFolderWatcher {
 
     private void queueIngest(Path file, String trigger) {
         String docId = DocIds.drop(file.getFileName().toString());
-        jobs.submit(docId, trigger, () -> ingestion.ingestFile(file));
+        // Ingest and delete jobs take different keys, so a waiting retry of one never swallows the other as a
+        // duplicate.
+        jobs.submit("ingest:" + docId, trigger, () -> ingestion.ingestFile(file));
     }
 
     static boolean accepts(String name) {

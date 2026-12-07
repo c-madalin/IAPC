@@ -1,11 +1,13 @@
 package ro.iapc.rag.ingestdynamic;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -62,11 +64,25 @@ public class DynamicIngestionService {
         FAILED
     }
 
-    /** Outcome for one source. {@code error} is set only for {@code FAILED}. */
-    public record Result(String source, String docId, String version, Status status, int chunks, String error) {
+    /**
+     * Outcome for one source. {@code error} and {@code cause} are set only for {@code FAILED}. {@code cause} stays out
+     * of the JSON. {@link #ingestOrThrow} rethrows it so the job queue can decide whether to retry.
+     */
+    public record Result(
+            String source,
+            String docId,
+            String version,
+            Status status,
+            int chunks,
+            String error,
+            @JsonIgnore RuntimeException cause) {
 
-        static Result failed(String source, String docId, String error) {
-            return new Result(source, docId, null, Status.FAILED, 0, error);
+        Result(String source, String docId, String version, Status status, int chunks) {
+            this(source, docId, version, status, chunks, null, null);
+        }
+
+        static Result failed(String source, String docId, RuntimeException cause) {
+            return new Result(source, docId, null, Status.FAILED, 0, cause.getMessage(), cause);
         }
     }
 
@@ -105,11 +121,15 @@ public class DynamicIngestionService {
     public List<Result> ingestAll(List<SourceSpec> sources) {
         List<Result> results = new ArrayList<>();
         for (SourceSpec source : sources) {
+            String label = source == null ? "null source" : source.describe();
             try {
+                if (source == null) {
+                    throw new IllegalArgumentException("a source must be an object with url or repo, got null");
+                }
                 results.addAll(ingest(source));
             } catch (RuntimeException e) {
-                failed(source.describe(), e);
-                results.add(Result.failed(source.describe(), null, e.getMessage()));
+                failed(label, e);
+                results.add(Result.failed(label, null, e));
             }
         }
         long failures =
@@ -125,6 +145,23 @@ public class DynamicIngestionService {
             return List.of(ingestUrl(URI.create(source.url().strip())));
         }
         return ingestRepo(source.repo(), source.refOrDefault(), source.pathOrDefault());
+    }
+
+    /**
+     * Ingests one source for a queued job. A repository ingestion reports failed files instead of throwing, so this
+     * rethrows the first retryable failure, or else the first failure, and the queue retries or fails the job. Files
+     * that already succeeded come back {@code UNCHANGED} on the retry.
+     */
+    public List<Result> ingestOrThrow(SourceSpec source) {
+        List<Result> results = ingest(source);
+        List<RuntimeException> causes = results.stream()
+                .filter(r -> r.status() == Status.FAILED)
+                .map(Result::cause)
+                .toList();
+        if (!causes.isEmpty()) {
+            throw causes.stream().filter(IngestionJobs::retryable).findFirst().orElse(causes.getFirst());
+        }
+        return results;
     }
 
     public Result ingestUrl(URI url) {
@@ -175,7 +212,7 @@ public class DynamicIngestionService {
                 results.add(store(toContent(docId, source, fetcher.fetch(download))));
             } catch (RuntimeException e) {
                 failed(source, e);
-                results.add(Result.failed(source, docId, e.getMessage()));
+                results.add(Result.failed(source, docId, e));
             }
         }
         log.info("Repository {} at {} path {}: {} doc files processed", repo, ref, path, results.size());
@@ -188,6 +225,9 @@ public class DynamicIngestionService {
         byte[] bytes;
         try {
             bytes = Files.readAllBytes(file);
+        } catch (NoSuchFileException e) {
+            // Deleted since the watcher queued it. The delete job handles that, so a retry would only fail again.
+            throw new IllegalArgumentException(name + " is no longer in the drop folder", e);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + file, e);
         }
@@ -214,6 +254,10 @@ public class DynamicIngestionService {
 
     /** Removes every version of the document and its manifest rows. */
     public Result delete(String docId) {
+        if (!DocIds.isDynamic(docId)) {
+            throw new IllegalArgumentException(
+                    "only dynamic documents (web:, repo:, drop:) can be deleted here, got " + docId);
+        }
         synchronized (lockFor(docId)) {
             VectorIndex index = stores.activeIndex();
             int count = chunkQueries.countByDocId(index, docId);
@@ -225,7 +269,7 @@ public class DynamicIngestionService {
             }
             manifest.deleteByDocId(docId, index.tableName());
             log.info("Deleted {} chunks of {} (every version)", count, docId);
-            return new Result(docId, docId, null, Status.DELETED, count, null);
+            return new Result(docId, docId, null, Status.DELETED, count);
         }
     }
 
@@ -271,9 +315,11 @@ public class DynamicIngestionService {
     Result store(Content content) {
         synchronized (lockFor(content.docId())) {
             VectorIndex index = stores.activeIndex();
+            // The checksum covers the text that gets chunked, title included, so a changed title is a new version.
+            String text = content.pdf() != null ? null : indexedText(content);
             String checksum = content.pdf() != null
                     ? Checksums.sha256(content.pdf())
-                    : Checksums.sha256(content.text().getBytes(StandardCharsets.UTF_8));
+                    : Checksums.sha256(text.getBytes(StandardCharsets.UTF_8));
 
             Optional<ManifestEntry> previous = manifest.findLatest(content.docId(), index.tableName());
             if (previous.isPresent()
@@ -288,12 +334,11 @@ public class DynamicIngestionService {
                         content.docId(),
                         previous.get().version(),
                         Status.UNCHANGED,
-                        previous.get().chunkCount(),
-                        null);
+                        previous.get().chunkCount());
             }
             String version = previous.map(p -> nextVersion(p.version())).orElse("1");
 
-            List<Document> chunks = chunk(content);
+            List<Document> chunks = chunk(content, text);
             new ChunkMetadata(content.docId(), version, content.source(), checksum, index.embeddingModel())
                     .applyTo(chunks);
             for (Document chunk : chunks) {
@@ -326,20 +371,24 @@ public class DynamicIngestionService {
                     written.published(),
                     index.tableName(),
                     written.retired());
-            return new Result(content.source(), content.docId(), version, Status.INGESTED, chunks.size(), null);
+            return new Result(content.source(), content.docId(), version, Status.INGESTED, chunks.size());
         }
     }
 
-    private List<Document> chunk(Content content) {
-        if (content.pdf() != null) {
-            ByteArrayResource pdf = new ByteArrayResource(content.pdf(), content.source());
-            return new PdfChunker(properties.chunkSize(), properties.chunkOverlap()).chunk(pdf);
-        }
-        String text = content.title() == null
+    /** The page title, unless the text already starts with it, followed by the text. */
+    private static String indexedText(Content content) {
+        return content.title() == null
                         || content.title().isBlank()
                         || content.text().startsWith(content.title())
                 ? content.text()
                 : content.title() + "\n\n" + content.text();
+    }
+
+    private List<Document> chunk(Content content, String text) {
+        if (content.pdf() != null) {
+            ByteArrayResource pdf = new ByteArrayResource(content.pdf(), content.source());
+            return new PdfChunker(properties.chunkSize(), properties.chunkOverlap()).chunk(pdf);
+        }
         List<String> pieces = new TextChunker(properties.chunkSize(), properties.chunkOverlap()).split(text);
         if (pieces.isEmpty()) {
             throw new IllegalStateException("No text left in " + content.source() + " after cleanup");

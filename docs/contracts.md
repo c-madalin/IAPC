@@ -67,16 +67,19 @@ refuses without calling the model when there are no chunks.
   A `url` is a page or a remote file (HTML, PDF, Markdown or plain text). A `repo` ingests the Markdown and text
   files in one folder of a GitHub repository (`ref` defaults to `main`, `path` to `docs`). Every source is
   ingested now, and the response lists one result per document: `source`, `docId`, `version`, `status`
-  (`INGESTED`, `UNCHANGED` or `FAILED`), `chunks`, `error`. A failed source doesn't stop the others. 400 for an empty
-  list.
-- `DELETE /sources?docId=...`: removes every version of a dynamic document and its manifest rows. 404 if it has no
-  chunks.
+  (`INGESTED`, `UNCHANGED` or `FAILED`), `chunks`, `error`. A failed source, a `null` entry included, doesn't stop
+  the others. A blank field counts as absent. 400 for an empty list.
+- `DELETE /sources?docId=...`: removes every version of a dynamic document and its manifest rows. 400 for a doc id
+  that doesn't start with `web:`, `repo:` or `drop:`, so ingest-static documents can't be deleted here. 404 if it has
+  no chunks.
 - `POST /webhooks/vendor`: header `X-Signature: sha256=<hex>`, the HMAC-SHA256 of the raw body under
   `VENDOR_WEBHOOK_SECRET`. Body `{"id": "evt-1", "url": "..."}` or `{"id": ..., "repo": ..., "ref": ..., "path": ...}`.
   The event id can also come in `X-Event-Id`. 401 for a missing or wrong signature, 400 for a bad body or a URL the
   controls refuse, 202 with `{"eventId", "status": "queued", "jobId"}` when queued, 200 with `"status": "duplicate"`
-  for an event id seen within `INGEST_DEDUPE_WINDOW`.
-- `GET /jobs`, `GET /jobs/{id}`: watcher and webhook jobs, newest first: `id`, `key` (the doc id or URL),
+  for an event id seen within `INGEST_DEDUPE_WINDOW`. The job fails if any file of a `repo` event fails, so the
+  queue retries a 5xx or a timeout and the job doesn't end `DONE` with files missing.
+- `GET /jobs`, `GET /jobs/{id}`: watcher and webhook jobs, newest first: `id`, `key` (`ingest:<doc id>` or
+  `delete:<doc id>` for the watcher, the URL or `repo:<owner>/<name>@<ref>/<path>` for a webhook),
   `trigger` (`watcher:added`, `watcher:changed`, `watcher:deleted`, `webhook:<event id>`), `state` (`QUEUED`,
   `RUNNING`, `RETRYING`, `DONE`, `FAILED`), `attempts`, `lastError`, `updatedAt`. Kept in memory, last 200.
 

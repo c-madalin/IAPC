@@ -23,7 +23,7 @@ The professor's notes used placeholder names like `APP_CHUNK_SIZE`; this table m
 | `INGEST_HTTPS_ONLY` | `rag.dynamic.https-only` | ingest-dynamic | `true` | Applies to redirects too. Only tests turn it off |
 | `INGEST_ALLOWED_DOMAINS` | `rag.dynamic.allowed-domains` | ingest-dynamic | `en.wikipedia.org,www.cisa.gov,api.github.com,raw.githubusercontent.com` | Exact host names, comma separated. Checked before DNS and again for every redirect |
 | `INGEST_ALLOWED_CONTENT_TYPES` | `rag.dynamic.allowed-content-types` | ingest-dynamic | `text/html,application/pdf,text/markdown,text/plain,application/json` | JSON is only for the GitHub folder listing; a JSON page can't be ingested |
-| `INGEST_MAX_BYTES` | `rag.dynamic.max-bytes` | ingest-dynamic | `10485760` (10 MiB) | Counted on the body as read, so a missing or false `Content-Length` doesn't get past it. Also the largest file the watcher takes |
+| `INGEST_MAX_BYTES` | `rag.dynamic.max-bytes` | ingest-dynamic | `10485760` (10 MiB) | Counted on the body as read, so a missing or false `Content-Length` doesn't get past it. Also the largest file the watcher takes. A dropped file over the limit is skipped, and its stored versions stay |
 | `INGEST_CONNECT_TIMEOUT` | `rag.dynamic.connect-timeout` | ingest-dynamic | `5s` | |
 | `INGEST_READ_TIMEOUT` | `rag.dynamic.read-timeout` | ingest-dynamic | `20s` | Per socket read and for the whole body |
 | `INGEST_MAX_REDIRECTS` | `rag.dynamic.max-redirects` | ingest-dynamic | `3` | Each hop is checked like the first URL |

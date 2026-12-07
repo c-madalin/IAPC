@@ -80,6 +80,7 @@ class DynamicIngestionIT {
     private static final String BASE;
     private static final Path WATCH_DIR;
     private static final AtomicReference<String> VERSIONED = new AtomicReference<>();
+    private static final AtomicReference<String> TITLED = new AtomicReference<>();
 
     private static final String PAGE = """
             <html><head><title>Remote access policy</title><script>track()</script></head><body>
@@ -101,6 +102,15 @@ class DynamicIngestionIT {
         SERVER.createContext(
                 "/versioned.html",
                 ex -> respond(ex, 200, "text/html", VERSIONED.get().getBytes()));
+        SERVER.createContext(
+                "/titled.html", ex -> respond(ex, 200, "text/html", TITLED.get().getBytes()));
+        SERVER.createContext(
+                "/repos/acme/flaky/contents/docs",
+                ex -> respond(ex, 200, "application/json", """
+                [{"name":"ok.md","path":"docs/ok.md","type":"file","download_url":"%1$s/raw/faq.md"},
+                 {"name":"down.md","path":"docs/down.md","type":"file","download_url":"%1$s/raw/down.md"}]
+                """.formatted(BASE).getBytes()));
+        SERVER.createContext("/raw/down.md", ex -> respond(ex, 503, "text/plain", "busy".getBytes()));
         SERVER.createContext("/missing", ex -> respond(ex, 404, "text/plain", "gone".getBytes()));
         SERVER.createContext(
                 "/repos/acme/handbook/contents/docs",
@@ -198,10 +208,14 @@ class DynamicIngestionIT {
     }
 
     private static void awaitJob(IngestionJobs jobs, String id) throws InterruptedException {
+        assertThat(awaitEnd(jobs, id).state()).isEqualTo(IngestionJobs.State.DONE);
+    }
+
+    private static IngestionJobs.JobView awaitEnd(IngestionJobs jobs, String id) throws InterruptedException {
         IngestionJobsTest.await(() -> jobs.find(id)
                 .map(j -> j.state() == IngestionJobs.State.DONE || j.state() == IngestionJobs.State.FAILED)
                 .orElse(false));
-        assertThat(jobs.find(id).orElseThrow().state()).isEqualTo(IngestionJobs.State.DONE);
+        return jobs.find(id).orElseThrow();
     }
 
     // Task 1
@@ -257,6 +271,27 @@ class DynamicIngestionIT {
         assertThat(manifest.findAll())
                 .filteredOn(e -> e.docId().startsWith("repo:acme/handbook/"))
                 .allSatisfy(e -> assertThat(e.sourceType()).isEqualTo(ManifestEntry.SourceType.DYNAMIC));
+    }
+
+    @Test
+    void aNullSourceFailsAloneAndABlankUrlBesideARepoCountsAsARepo() {
+        String body = """
+                {"sources":[null,{"url":"","repo":"acme/handbook"},{"url":"%s/page.html"}]}
+                """.formatted(BASE);
+
+        assertThat(mvc.post()
+                        .uri("/sources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$[0].status").isEqualTo("FAILED");
+                    json.assertThat().extractingPath("$[0].error").asString().contains("null");
+                    json.assertThat().extractingPath("$[1].docId").isEqualTo("repo:acme/handbook/docs/setup.md");
+                    json.assertThat().extractingPath("$[3].docId").isEqualTo("web:" + BASE + "/page.html");
+                    json.assertThat().extractingPath("$[*].cause").asArray().isEmpty();
+                });
     }
 
     @Test
@@ -328,6 +363,31 @@ class DynamicIngestionIT {
         assertThat(reconciliation.orphanedVectors()).isZero();
     }
 
+    @Test
+    void aChangedTitleIsANewVersion() {
+        String request = "{\"sources\":[{\"url\":\"" + BASE + "/titled.html\"}]}";
+
+        TITLED.set("<html><head><title>Old title</title></head><body><main><p>Same body.</p></main></body></html>");
+        assertThat(mvc.post()
+                        .uri("/sources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .bodyJson()
+                .extractingPath("$[0].version")
+                .isEqualTo("1");
+
+        TITLED.set("<html><head><title>New title</title></head><body><main><p>Same body.</p></main></body></html>");
+        assertThat(mvc.post()
+                        .uri("/sources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$[0].status").isEqualTo("INGESTED");
+                    json.assertThat().extractingPath("$[0].version").isEqualTo("2");
+                });
+    }
+
     // Task 3
 
     @Test
@@ -383,23 +443,42 @@ class DynamicIngestionIT {
     }
 
     @Test
+    void aQueuedRepoJobRetriesAFileThatFailedAndThenGivesUp() throws Exception {
+        byte[] event = "{\"id\":\"evt-44\",\"repo\":\"acme/flaky\"}".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(mvc.post()
+                        .uri("/webhooks/vendor")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header(WebhookVerifier.SIGNATURE_HEADER, WebhookVerifier.signatureHeader(SECRET, event))
+                        .content(event))
+                .hasStatus(202);
+
+        IngestionJobs.JobView job = awaitEnd(jobs, latestJob("repo:acme/flaky@main/docs"));
+        assertThat(job.state()).isEqualTo(IngestionJobs.State.FAILED);
+        assertThat(job.attempts()).isEqualTo(5);
+        assertThat(job.lastError()).contains("503");
+        assertThat(chunkQueries.countByDocId(stores.activeIndex(), "repo:acme/flaky/docs/ok.md"))
+                .isPositive();
+    }
+
+    @Test
     void theWatcherIngestsUpdatesAndDeletesDroppedFiles() throws Exception {
         Path file = Files.writeString(WATCH_DIR.resolve("notes.md"), "# Notes\nBackups run nightly.");
         String docId = "drop:notes.md";
 
         watcher.scan();
-        awaitJob(jobs, latestJob(docId));
+        awaitJob(jobs, latestJob("ingest:" + docId));
         assertThat(metadata(docId, MetadataKeys.VERSION)).isEqualTo("1");
 
         Files.writeString(file, "# Notes\nBackups run every hour.");
         Files.setLastModifiedTime(file, FileTime.from(Instant.now().plusSeconds(5)));
         watcher.scan();
-        awaitJob(jobs, latestJob(docId));
+        awaitJob(jobs, latestJob("ingest:" + docId));
         assertThat(metadata(docId, MetadataKeys.VERSION)).isEqualTo("2");
 
         Files.delete(file);
         watcher.scan();
-        awaitJob(jobs, latestJob(docId));
+        awaitJob(jobs, latestJob("delete:" + docId));
         assertThat(chunkQueries.countByDocId(stores.activeIndex(), docId)).isZero();
         assertThat(manifest.findAll()).noneMatch(e -> e.docId().equals(docId));
     }
@@ -408,6 +487,11 @@ class DynamicIngestionIT {
     void deletingAnUnknownDocumentIs404() {
         assertThat(mvc.delete().uri("/sources?docId=web:https://nowhere.example"))
                 .hasStatus(404);
+    }
+
+    @Test
+    void deletingAStaticDocumentHereIs400() {
+        assertThat(mvc.delete().uri("/sources?docId=static:handbook.pdf")).hasStatus(400);
     }
 
     private String latestJob(String key) {
