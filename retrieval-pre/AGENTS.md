@@ -6,7 +6,10 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
 
 ## Code
 
-- `RetrievalService.retrieve`: trims the query and runs a similarity search with `topN` (default 20).
+- `RetrievalService.retrieve`: refuses queries over `max-query-length`, normalizes the query, logs the original and
+  the normalized text, and runs a similarity search with `topN` (default 20).
+- `QueryNormalizer` (Task 3.2): the ordered rules are its `RULES` list. Keep every rule idempotent and free of nested
+  quantifiers; `QueryNormalizerTest` checks both and times adversarial input.
 - `MetadataFilterParser` turns `rawFilters` into a `MetadataFilter` (Task 3.1). The whitelist is its `FIELDS` map.
   `RetrievalService.filterFor` ANDs the result with `LATEST_ONLY`, unless the filter is on `version`.
 - `RetrievalService.neighbors` and `GET /chunks/neighbors`.
@@ -21,7 +24,7 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
 
 - [x] 3.1 Parse `rawFilters` into a validated filter object; whitelisted fields and operators; 400 listing the valid
   fields; AND/OR; committed Postman collection (suggest `docs/postman/`); no filter falls through to the normal flow.
-- [ ] 3.2 Ordered, precompiled, idempotent regex rules; ReDoS test under a time limit; polite prefixes and trailing
+- [x] 3.2 Ordered, precompiled, idempotent regex rules; ReDoS test under a time limit; polite prefixes and trailing
   question marks stripped (table of at least 15 cases); original query logged.
 - [ ] 3.3 Acronym dictionary in an external editable file (for example `src/main/resources/acronyms.yml`, overridable
   by a file path); search uses acronym and full form; word boundaries; zero matches pass through.

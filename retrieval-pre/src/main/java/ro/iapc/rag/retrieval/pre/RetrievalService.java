@@ -19,8 +19,8 @@ import ro.iapc.rag.store.VectorIndex;
 import ro.iapc.rag.store.VectorStoreProvider;
 
 /**
- * Walking-skeleton retrieval: plain similarity search on the active index. Story 3 adds, in this order: filter
- * validation (Task 1), query normalization (Task 2), acronym expansion (Task 3) and multi-query fusion (Task 4).
+ * Retrieval on the active index: filter validation (Story 3 Task 1), query normalization (Task 2), then similarity
+ * search. Acronym expansion (Task 3) and multi-query fusion (Task 4) come next.
  */
 @Service
 public class RetrievalService {
@@ -51,9 +51,14 @@ public class RetrievalService {
         if (request.query() == null || request.query().isBlank()) {
             throw new IllegalArgumentException("query must not be blank");
         }
+        if (request.query().length() > properties.maxQueryLength()) {
+            throw new IllegalArgumentException("query is longer than " + properties.maxQueryLength() + " characters");
+        }
         Filter.Expression filter = filterFor(request.rawFilters());
         int topN = Math.min(request.topN() == null ? properties.defaultTopN() : request.topN(), properties.maxTopN());
-        String normalized = request.query().strip();
+        String normalized = QueryNormalizer.normalize(request.query());
+        // The original query is kept in the log (Story 3 Task 2). Line breaks are escaped so it stays one line.
+        log.info("Query normalized: original=\"{}\" normalized=\"{}\"", oneLine(request.query()), normalized);
 
         List<Chunk> chunks = timer.time(
                 "vector_search",
@@ -92,6 +97,10 @@ public class RetrievalService {
                         new FilterExpressionBuilder.Op(LATEST_ONLY),
                         b.group(new FilterExpressionBuilder.Op(parsed.expression())))
                 .build();
+    }
+
+    private static String oneLine(String s) {
+        return s.replace("\r", "\\r").replace("\n", "\\n");
     }
 
     /** Chunks around {@code index} in the same document version, for neighbor stitching in retrieval-post. */

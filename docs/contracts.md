@@ -32,7 +32,13 @@ Response: `answer`, `citations[]`, `refused`, `rankedChunks[]`, `topSimilarity`,
 ## retrieval-pre (Story 3)
 
 `POST /retrieve`. Body `{"query", "rawFilters": {"field": ["value", ...]}, "topN", "stages"}`. Returns
-`{"chunks": [...], "normalizedQuery"}`, best first. 400 for a blank query or invalid filters.
+`{"chunks": [...], "normalizedQuery"}`, best first. `normalizedQuery` is the text that was embedded and searched.
+400 for a blank query, a query over `rag.retrieval.max-query-length` characters (2000), or invalid filters.
+
+Normalization (Story 3 Task 2) runs these rules in order: Unicode NFKC, invisible characters to spaces, collapse
+whitespace, strip polite openings ("Hi,", "please", "could you tell me", "I'd like to know", "do you know if" and
+similar), strip trailing `?`, `!` and polite closings ("please", "thanks"). The case is kept. A query that the rules
+would empty (for example "please?") is searched as sent, trimmed.
 
 Filters (Story 3 Task 1). Each key of `rawFilters` is `field` or `field[op]`, and each value list holds strings:
 

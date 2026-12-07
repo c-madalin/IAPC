@@ -72,6 +72,34 @@ class RetrievalControllerIT {
     }
 
     @Test
+    void searchesWithTheNormalizedQuery() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"Hi, could you please tell me how often passwords rotate?\","
+                                + "\"topN\":1}"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$.normalizedQuery").isEqualTo("how often passwords rotate");
+                    json.assertThat().extractingPath("$.chunks[0].chunkIndex").isEqualTo(1);
+                });
+    }
+
+    @Test
+    void rejectsAQueryOverTheLengthLimit() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"" + "a".repeat(2001) + "\"}"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString()
+                .contains("longer than 2000");
+    }
+
+    @Test
     void leavesOutChunksThatAreNotTheLatestVersion() {
         assertThat(mvc.post()
                         .uri("/retrieve")

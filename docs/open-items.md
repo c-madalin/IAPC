@@ -10,7 +10,7 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Story owners and their GitHub handles | `.github/CODEOWNERS` is fully commented out with `<story-N-owner>` and `<infra-owner-N>` placeholders | team |
 | Who takes two stories | README module table says "Story N" only | team |
 | Branch protection | Not enabled yet. Settings in `docs/branch-protection.md`; needs the repo admin (c-madalin) | repo admin |
-| Numeric targets to agree with the product owner | Watcher latency (30 s proposed), ReDoS time limit, multi-query latency and token caps, similarity threshold, eval tolerance (0.02) | each story owner |
+| Numeric targets to agree with the product owner | Watcher latency (30 s proposed), ReDoS time limit (100 ms per adversarial query of 2000 characters used in `QueryNormalizerTest`; 2000 characters is also the query cap), multi-query latency and token caps, similarity threshold, eval tolerance (0.02) | each story owner |
 | Second embedding model for the re-index demo | `mxbai-embed-large` (1024 dims) is listed in `rag.store.models` as a candidate | Story 1 |
 | Golden set size | 14 starter questions in `eval/data/golden-set.json`; Story 4 Task 4 needs at least 30 including unanswerable ones | Story 4 |
 | OR across different filter fields | The parser (Story 3 Task 1) has OR only within one key and AND between keys, as agreed on 2026-11-22. Ask the product owner whether "AND/OR" also needs `source=a OR page>5` | Story 3 |
@@ -28,7 +28,6 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Story / task | Stub today |
 |---|---|
 | 1.1 | The manual check of 20 random chunks is still to be done (`docs/story-1-chunk-check.md`) |
-| 3.2 | The query is only trimmed |
 | 3.3, 3.4 | Not started; `stages.expand` is ignored |
 | 4.1 | No reranker; `stages.rerank` is ignored |
 | 4.2 | No stitching; the neighbors endpoint exists in retrieval-pre |
