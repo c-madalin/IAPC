@@ -96,3 +96,14 @@ Proposals from the Story 2 owner, open to review in the PR.
 | Version filter in retrieval-pre (2.2) | retrieval-pre accepts `version` and `doc_id` (one value each) until Story 3 Task 1 replaces it with the full parser | Story 2 Task 2's "explicit version returns older content" needs it now. It edits Story 3's file, so the Story 3 owner reviews it |
 | Demo sources | Wikipedia's "Server-side request forgery" page, CISA's phishing-resistant MFA fact sheet (PDF) and the `docs/` folder of `ossf/scorecard` (Apache-2.0, 9 Markdown files) | Security topics close to the handbook, stable URLs, permissive licence |
 
+
+### 2026-12-07: Story 3 implementation choices
+
+Proposals from the Story 3 work, open to review in the PR.
+
+| Topic | Decision | Why |
+|---|---|---|
+| Filter whitelist (3.1) | `doc_id` and `source` with `eq`, `ne`, `in`; `version` with `eq`, `in`; `page` (whole number) with every operator. `checksum`, `is_latest`, `chunk_index` and the dynamic-only keys are not filterable | These are the fields a person filters by. `is_latest` stays under retrieval-pre's control, and range operators on the text field `version` would compare strings |
+| Several values (3.1) | Several values under one key are OR (`in`); for `ne` they mean "none of these" (`nin`). Several values of a range operator are an OR group. Different keys are AND | Follows the 2026-11-22 syntax. An OR of inequalities would match every chunk |
+| Filter limits (3.1) | 10 keys, 20 values per key, 200 characters per value, parameter names matched by a bounded regex | Keeps the JSON path small and the parsing linear |
+| Brackets in URLs (3.1) | rag-api sets `server.tomcat.relaxed-query-chars: "[,]"` | Tomcat answers 400 to an unencoded `page[gte]=3` without it, checked against the packaged rag-api |

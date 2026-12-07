@@ -13,13 +13,13 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Numeric targets to agree with the product owner | Watcher latency (30 s proposed), ReDoS time limit, multi-query latency and token caps, similarity threshold, eval tolerance (0.02) | each story owner |
 | Second embedding model for the re-index demo | `mxbai-embed-large` (1024 dims) is listed in `rag.store.models` as a candidate | Story 1 |
 | Golden set size | 14 starter questions in `eval/data/golden-set.json`; Story 4 Task 4 needs at least 30 including unanswerable ones | Story 4 |
-| OR across different filter fields | The bracket syntax (decisions, 2026-11-22) has OR only within one field. Ask the product owner whether Story 3 Task 1's "AND/OR" needs `source=a OR page>5` | Story 3 |
+| OR across different filter fields | The parser (Story 3 Task 1) has OR only within one key and AND between keys, as agreed on 2026-11-22. Ask the product owner whether "AND/OR" also needs `source=a OR page>5` | Story 3 |
+| Postman collection run | `docs/postman/iapc-filters.postman_collection.json` has not been run against a stack with ingested PDFs yet. Run it on a machine with Ollama | Story 3 |
 | Where the cross-encoder runs | Story 4 Task 1. Ollama has no reranking API, so the options are ONNX Runtime or DJL inside retrieval-post, or a sidecar container (see retrieval-post's `AGENTS.md`) | Story 4 |
 | Fewer than topN results with filters | pgvector's HNSW index filters after the index scan, so once old versions pile up, a default `is_latest` search can return fewer than `topN` chunks. Check `hnsw.ef_search` or iterative scans when it shows up. `DynamicIngestionIT` saw an empty result with fake embeddings when the query shared no word with the document | Stories 2 and 3 |
 | Story 2 numeric targets | Values used: watcher scan every 10 s (target 30 s), 5 tries per job with 2 s backoff doubling to at most 5 minutes, 10 MiB body limit, 5 s connect and 20 s read timeouts, 3 redirects, 20 files per repository folder, 1 h webhook dedupe window. All are settings | Story 2 owner and product owner |
 | Default domain allowlist | `en.wikipedia.org`, `www.cisa.gov`, `api.github.com`, `raw.githubusercontent.com`, chosen for the demo sources | Story 2 owner and product owner |
 | Story 2 golden-set questions | The decision asks each owner for about 5 questions. Questions on web content need a pinned dynamic corpus that the eval can ingest without the internet, for example files in the drop folder | Story 2 and Story 4 |
-| Postman collection | Story 3 Task 1 requires one committed; no folder exists yet (suggest `docs/postman/`) | Story 3 |
 
 ## Stubs in the walking skeleton
 
@@ -28,7 +28,6 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Story / task | Stub today |
 |---|---|
 | 1.1 | The manual check of 20 random chunks is still to be done (`docs/story-1-chunk-check.md`) |
-| 3.1 | Only `version` and `doc_id` filters work (one value each, added for Story 2 Task 2); any other field is a 400. The default `is_latest == true` filter is in place |
 | 3.2 | The query is only trimmed |
 | 3.3, 3.4 | Not started; `stages.expand` is ignored |
 | 4.1 | No reranker; `stages.rerank` is ignored |
@@ -51,3 +50,5 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
   latest manifest rows. Story 1 owner
 - Chunks of web pages and Markdown have no `page`, and retrieval-post's citation header prints `page: null` for
   them (Story 4 Task 3).
+- When Eureka has no instance of a stage, `ServiceClients` throws `IllegalStateException` ("No instances available"),
+  which `AskService` doesn't catch, so `/api/ask` answers 500 instead of 502. Found while testing Story 3 Task 1.

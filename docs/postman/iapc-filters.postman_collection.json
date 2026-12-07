@@ -1,0 +1,664 @@
+{
+  "info": {
+    "name": "IAPC metadata filters (Story 3 Task 1)",
+    "description": "Metadata filters on POST /api/ask through the gateway. Syntax: field=value or field[op]=value. Repeated values of one parameter are OR, different parameters are AND. Fields: doc_id, source (eq, ne, in), version (eq, in), page (eq, ne, gt, gte, lt, lte, in). Needs the stack running with the handbook PDFs ingested (make up).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "No filter: latest versions only",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"Is multi-factor authentication mandatory?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": []
+        },
+        "description": "A null filter falls through to the standard flow."
+      }
+    },
+    {
+      "name": "One field: source",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk is from that file\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect(c.source === \"authentication_datahandling.pdf\").to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"Is multi-factor authentication mandatory?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source=authentication_datahandling.pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "authentication_datahandling.pdf"
+            }
+          ]
+        },
+        "description": "Only chunks of one file."
+      }
+    },
+    {
+      "name": "OR: two values of source",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk is from one of the two files\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect([\"policy_incidentmanagement.pdf\",\"authentication_datahandling.pdf\"].includes(c.source)).to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"What must I do after a security incident?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source=policy_incidentmanagement.pdf&source=authentication_datahandling.pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "policy_incidentmanagement.pdf"
+            },
+            {
+              "key": "source",
+              "value": "authentication_datahandling.pdf"
+            }
+          ]
+        },
+        "description": "Repeated values of one field are OR."
+      }
+    },
+    {
+      "name": "OR with in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk is from one of the two documents\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect([\"static:compliance_responsibilities.pdf\",\"static:scope_roles.pdf\"].includes(c.docId)).to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"Who is responsible for compliance?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?doc_id[in]=static:compliance_responsibilities.pdf,static:scope_roles.pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "doc_id[in]",
+              "value": "static:compliance_responsibilities.pdf,static:scope_roles.pdf"
+            }
+          ]
+        },
+        "description": "in takes a comma-separated list."
+      }
+    },
+    {
+      "name": "AND: source and page range",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk matches all three conditions\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect(c.source === \"updatecycle_checklist.pdf\" && c.page >= 1 && c.page <= 2).to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"What does the checklist say?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source=updatecycle_checklist.pdf&page[gte]=1&page[lte]=2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "updatecycle_checklist.pdf"
+            },
+            {
+              "key": "page[gte]",
+              "value": "1"
+            },
+            {
+              "key": "page[lte]",
+              "value": "2"
+            }
+          ]
+        },
+        "description": "Different parameters are AND. page[gte] and page[lte] together make a range."
+      }
+    },
+    {
+      "name": "AND and OR together",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk matches\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect([\"policy_incidentmanagement.pdf\",\"authentication_datahandling.pdf\"].includes(c.source) && c.page > 1).to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"How are passwords and incidents handled?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source=policy_incidentmanagement.pdf&source=authentication_datahandling.pdf&page[gt]=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "policy_incidentmanagement.pdf"
+            },
+            {
+              "key": "source",
+              "value": "authentication_datahandling.pdf"
+            },
+            {
+              "key": "page[gt]",
+              "value": "1"
+            }
+          ]
+        },
+        "description": "(source = a OR source = b) AND page > 1."
+      }
+    },
+    {
+      "name": "NOT: exclude a file",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"no chunk from the excluded file\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect(c.source !== \"authentication_datahandling.pdf\").to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"Is multi-factor authentication mandatory?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source[ne]=authentication_datahandling.pdf",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source[ne]",
+              "value": "authentication_datahandling.pdf"
+            }
+          ]
+        },
+        "description": "ne with one or more values excludes them."
+      }
+    },
+    {
+      "name": "Explicit version",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"every chunk has version 1\", () => {",
+              "  const chunks = pm.response.json().rankedChunks;",
+              "  chunks.forEach(c => pm.expect(c.version === \"1\").to.be.true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"Is multi-factor authentication mandatory?\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?version=1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "version",
+              "value": "1"
+            }
+          ]
+        },
+        "description": "A version filter searches that version instead of only the latest one."
+      }
+    },
+    {
+      "name": "400: unknown field",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"lists the valid fields\", () => {",
+              "  const detail = pm.response.json().detail;",
+              "  pm.expect(detail).to.include(\"Valid fields: doc_id\");",
+              "  pm.expect(detail).to.include(\"unknown filter field 'is_latest'\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"x\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?is_latest=false",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "is_latest",
+              "value": "false"
+            }
+          ]
+        },
+        "description": "Fields outside the whitelist are refused."
+      }
+    },
+    {
+      "name": "400: operator not allowed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"lists the valid fields\", () => {",
+              "  const detail = pm.response.json().detail;",
+              "  pm.expect(detail).to.include(\"Valid fields: doc_id\");",
+              "  pm.expect(detail).to.include(\"operator 'gt' is not allowed on 'source'\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"x\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source[gt]=a",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source[gt]",
+              "value": "a"
+            }
+          ]
+        },
+        "description": "Range operators only work on page."
+      }
+    },
+    {
+      "name": "400: wrong type",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"lists the valid fields\", () => {",
+              "  const detail = pm.response.json().detail;",
+              "  pm.expect(detail).to.include(\"Valid fields: doc_id\");",
+              "  pm.expect(detail).to.include(\"needs a whole number\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"x\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?page=three",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "three"
+            }
+          ]
+        },
+        "description": "page takes whole numbers."
+      }
+    },
+    {
+      "name": "Injection attempt matches nothing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 and no chunks\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().rankedChunks).to.have.length(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\": \"x\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/ask?source=x\" || $.is_latest == false || \"",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "ask"
+          ],
+          "query": [
+            {
+              "key": "source",
+              "value": "x\" || $.is_latest == false || \""
+            }
+          ]
+        },
+        "description": "Values are typed JSON values, never pasted into the query. A value like this matches nothing."
+      }
+    }
+  ]
+}

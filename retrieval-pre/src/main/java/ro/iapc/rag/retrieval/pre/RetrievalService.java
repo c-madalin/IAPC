@@ -2,7 +2,6 @@ package ro.iapc.rag.retrieval.pre;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -34,9 +33,6 @@ public class RetrievalService {
      */
     static final Filter.Expression LATEST_ONLY =
             new FilterExpressionBuilder().eq(MetadataKeys.IS_LATEST, true).build();
-
-    /** The only filters accepted until Story 3 Task 1 parses the rest. Story 2 Task 2 needs both. */
-    static final Set<String> VERSION_FILTERS = Set.of(MetadataKeys.VERSION, MetadataKeys.DOC_ID);
 
     private final VectorStoreProvider stores;
     private final ChunkQueries chunkQueries;
@@ -77,40 +73,25 @@ public class RetrievalService {
     }
 
     /**
-     * Builds the search filter. No filter means the latest version only. {@code version} (one value) searches that
-     * version instead, which is how older content of a dynamic document is reached (Story 2 Task 2), and
-     * {@code doc_id} (one value) narrows to one document. Chunks still being written have no {@code version}, so a
-     * version filter never matches them. Any other field is refused.
-     *
-     * <p>TODO(story-3-task-1): replace with the validated filter parser and AND the default with the parsed filters.
+     * Builds the search filter. No filter parameters means the latest version only. Otherwise the parsed conditions
+     * are ANDed with {@code is_latest == true}, unless one of them is on {@code version}: that searches the named
+     * version instead, which is how older content of a dynamic document is reached (Story 2 Task 2). Chunks still
+     * being written have no {@code version}, so a version filter never matches them.
      */
     static Filter.Expression filterFor(Map<String, List<String>> rawFilters) {
-        if (rawFilters == null || rawFilters.isEmpty()) {
+        MetadataFilter parsed = MetadataFilterParser.parse(rawFilters);
+        if (parsed == null) {
             return LATEST_ONLY;
         }
-        for (String field : rawFilters.keySet()) {
-            if (!VERSION_FILTERS.contains(field)) {
-                throw new IllegalArgumentException("Unsupported filter field: " + field + ". Valid fields: "
-                        + VERSION_FILTERS.stream().sorted().toList());
-            }
+        if (parsed.pinsVersion()) {
+            return parsed.expression();
         }
+        // build() drops a top-level group, so group again: && binds tighter than || in the JSON path.
         FilterExpressionBuilder b = new FilterExpressionBuilder();
-        String version = single(rawFilters, MetadataKeys.VERSION);
-        String docId = single(rawFilters, MetadataKeys.DOC_ID);
-        FilterExpressionBuilder.Op base =
-                version != null ? b.eq(MetadataKeys.VERSION, version) : b.eq(MetadataKeys.IS_LATEST, true);
-        return (docId == null ? base : b.and(base, b.eq(MetadataKeys.DOC_ID, docId))).build();
-    }
-
-    private static String single(Map<String, List<String>> rawFilters, String field) {
-        List<String> values = rawFilters.get(field);
-        if (values == null) {
-            return null;
-        }
-        if (values.size() != 1 || values.getFirst() == null || values.getFirst().isBlank()) {
-            throw new IllegalArgumentException("Filter " + field + " takes exactly one value, got " + values);
-        }
-        return values.getFirst().strip();
+        return b.and(
+                        new FilterExpressionBuilder.Op(LATEST_ONLY),
+                        b.group(new FilterExpressionBuilder.Op(parsed.expression())))
+                .build();
     }
 
     /** Chunks around {@code index} in the same document version, for neighbor stitching in retrieval-post. */

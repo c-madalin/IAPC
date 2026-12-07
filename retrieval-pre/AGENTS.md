@@ -6,19 +6,20 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
 
 ## Code
 
-- `RetrievalService.retrieve`: skeleton trims the query and runs a similarity search with `topN` (default 20).
-  Rejects every filter with 400.
+- `RetrievalService.retrieve`: trims the query and runs a similarity search with `topN` (default 20).
+- `MetadataFilterParser` turns `rawFilters` into a `MetadataFilter` (Task 3.1). The whitelist is its `FIELDS` map.
+  `RetrievalService.filterFor` ANDs the result with `LATEST_ONLY`, unless the filter is on `version`.
 - `RetrievalService.neighbors` and `GET /chunks/neighbors`.
 - `RetrievalProperties`: `rag.retrieval.*`.
-- Every search carries `RetrievalService.LATEST_ONLY` (`is_latest == true`). It also hides chunks that ingestion is
-  still writing. Task 3.1 must drop it when the request filters on `version`, and AND it with the parsed filters
-  otherwise.
-- Filters must become a Spring AI `Filter.Expression` (built with `FilterExpressionBuilder`), never a string from
-  the request.
+- Every search without a `version` filter carries `RetrievalService.LATEST_ONLY` (`is_latest == true`). It also
+  hides chunks that ingestion is still writing.
+- Filters become a Spring AI `Filter.Expression` built with `FilterExpressionBuilder`, never a string from the
+  request. `FilterExpressionBuilder.Op.build()` drops a top-level group, so wrap an OR in `b.group(...)` again
+  before ANDing it with anything.
 
 ## Tasks (full criteria in docs/epic-1-tasks.md)
 
-- [ ] 3.1 Parse `rawFilters` into a validated filter object; whitelisted fields and operators; 400 listing the valid
+- [x] 3.1 Parse `rawFilters` into a validated filter object; whitelisted fields and operators; 400 listing the valid
   fields; AND/OR; committed Postman collection (suggest `docs/postman/`); no filter falls through to the normal flow.
 - [ ] 3.2 Ordered, precompiled, idempotent regex rules; ReDoS test under a time limit; polite prefixes and trailing
   question marks stripped (table of at least 15 cases); original query logged.
@@ -29,9 +30,8 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
   `Chunk.similarity` keeps the highest similarity over all variants; recall@k with and without (use `stages.expand` and
   `make eval ARGS="--eval.expand=false"`).
 
-Story 2 Task 2 added a stopgap in `RetrievalService.filterFor`: `version` and `doc_id` filters (one value each),
-and `is_latest == true` only when there is no `version`. Task 3.1's parser replaces it; keep both behaviours and
-`RetrievalControllerIT.explicitVersionFilterReturnsTheOlderVersion` passing.
+Story 2 Task 2's behaviour stays: a `version` filter reaches older versions
+(`RetrievalControllerIT.explicitVersionFilterReturnsTheOlderVersion`).
 
 ## Tests
 
