@@ -1,6 +1,6 @@
 {
-  "pipelineHash" : "94484878abe49be5",
-  "createdAt" : "2026-12-05T11:29:57.731312Z",
+  "pipelineHash" : "b3fa225beab13ca5",
+  "createdAt" : "2026-12-07T20:10:53.482419Z",
   "chatModel" : "qwen2.5:7b",
   "k" : 5,
   "stages" : {
