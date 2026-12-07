@@ -112,3 +112,14 @@ Proposals from the Story 3 work, open to review in the PR.
 | Original query in logs (3.2) | One INFO line per search holds the original and the normalized query, with line breaks escaped | The task asks for the original in the logs. Escaping stops a query from forging log lines |
 | Acronym expansion (3.3) | YAML file with an `acronyms` map, 38 entries taken from the acronyms in `resources/*.pdf`. Case-sensitive whole-word match plus a plural `s`; full forms appended in brackets, at most 5, skipped when already in the query. A bad file stops startup | Case-sensitive so "it" isn't IT. Appending keeps the acronym in the query, so chunks that only use the acronym still match. Failing at startup shows a typo at once instead of silently turning expansion off |
 | Story 3 golden questions | q15 to q19 use acronyms (SSO, DPO, CI/CD and SAST, BYOD, PII and EU) and polite phrasing | The 2026-11-22 decision asks each owner for about 5 questions that exercise their stage |
+
+### 2026-12-07: Story 4 Task 1 reranker
+
+| Topic | Decision | Why |
+|---|---|---|
+| Where the cross-encoder runs | In retrieval-post, with ONNX Runtime 1.32.0 and DJL's Hugging Face tokenizer 0.41.0. Both jars carry native libraries for linux-x64, linux-aarch64 and osx-aarch64 | The project is presented on an M5 MacBook. Hugging Face's text-embeddings-inference CPU image (`cpu-1.10`) is amd64 only, so a sidecar would run emulated there |
+| Model | `cross-encoder/ms-marco-MiniLM-L6-v2` (Apache-2.0), revision `233902d25c440f23af6f7d6e94d2946bac0bee0a`, `onnx/model.onnx` in full precision. The SHA-256 of both files is in `PinnedModel` and checked before loading | Small enough for CPU (90 MB, 22M parameters). Pinning the revision and the checksum means an upstream change can't alter results |
+| Model delivery | Downloaded on first start into a Docker volume, loaded in the background. Until it's loaded, answers keep the vector order | Keeps 90 MB out of every image and out of git, and startup isn't blocked by the download |
+| Telemetry | `OPT_OUT_TRACKING` for DJL, telemetry events off in ONNX Runtime, `ORT_DISABLE_TELEMETRY=1` in Compose and `make dev` | Both libraries report usage by default. DJL also probes the EC2 metadata address |
+| Timeout and length | 5 s timeout, 512 tokens per pair, 4 threads. 20 chunks of about 500 tokens took 1.6 s on a Ryzen 5 5600H (0.56 s at 256 tokens) | 2 s was too close to the measured time. The M5 number is still to measure (open-items.md) |
+| Measuring the gain | The eval adds `context_recall_at_k` and `context_mrr`, computed on the answer's chunks in retrieval-post's order | `recall_at_k` and `mrr` come from retrieval-pre, before reranking, so they can't show a reranker's effect |

@@ -76,8 +76,14 @@ published version match, so retrieval-post should pass the chunk's version. Chun
 ## retrieval-post (Story 4)
 
 `POST /answer`. Body `{"query", "chunks": [...], "stages"}`. Returns `{"answer", "citations", "refused",
-"rankedChunks", "topSimilarity"}`. `rankedChunks` is what the answer was grounded on, in final order. The skeleton
-refuses without calling the model when there are no chunks.
+"rankedChunks", "topSimilarity"}`. `rankedChunks` is what the answer was grounded on, in final order. It refuses
+without calling the model when there are no chunks.
+
+Reranking (Story 4 Task 1): unless `stages.rerank` is `false` (or `rag.rerank.enabled` is off and the request
+doesn't ask), the cross-encoder scores every candidate against the query. The best `max-context-chunks` (5) go into
+the prompt, each with the cross-encoder's score (0 to 1) in `score`; `similarity` keeps the vector value. If the
+reranker isn't loaded, fails or takes longer than `rag.rerank.timeout`, the candidates keep retrieval-pre's order and
+`score`.
 
 ## ingest-static (Story 1)
 

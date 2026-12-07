@@ -12,6 +12,13 @@
     <artifactId>retrieval-post</artifactId>
     <description>Story 4. Reranking, neighbor stitching, citations and grounded answers.</description>
 
+    <properties>
+        <!-- Cross-encoder reranker (Story 4 Task 1). Both jars carry native libraries for linux-x64,
+             linux-aarch64 and osx-aarch64. -->
+        <onnxruntime.version>1.32.0</onnxruntime.version>
+        <djl.version>0.41.0</djl.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -48,6 +55,16 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-ollama</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>${onnxruntime.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.djl.huggingface</groupId>
+            <artifactId>tokenizers</artifactId>
+            <version>${djl.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
