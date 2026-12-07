@@ -70,7 +70,15 @@ curl -X POST localhost:8080/ingest-dynamic/sources -H 'Content-Type: application
 curl localhost:8080/ingest-dynamic/jobs
 curl -X DELETE "localhost:8080/ingest-dynamic/sources?docId=web:https://en.wikipedia.org/wiki/Server-side_request_forgery"
 curl -X POST "localhost:8080/api/ask?version=1&doc_id=drop:notes.md" -H 'Content-Type: application/json' -d '{"query":"..."}'
+# Metadata filters (Story 3 Task 1). -g stops curl from reading the brackets as a glob.
+curl -g -X POST "localhost:8080/api/ask?source=scope_roles.pdf&source=secure_development.pdf&page[gte]=2" \
+  -H 'Content-Type: application/json' -d '{"query":"Who approves exceptions?"}'
 ```
+
+`docs/postman/iapc-filters.postman_collection.json` has the filter examples for Postman, each with a test.
+
+retrieval-pre reads its acronym dictionary from `retrieval-pre/src/main/resources/acronyms.yml`, which Compose
+mounts into the container. After editing it, run `docker compose restart retrieval-pre`.
 
 Sign a test webhook with the secret from `.env`:
 

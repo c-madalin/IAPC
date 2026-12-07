@@ -18,7 +18,7 @@ The professor's notes used placeholder names like `APP_CHUNK_SIZE`; this table m
 | `INGEST_RESOURCES` | `rag.ingest.resources` | ingest-static | `file:./resources/*.pdf` | `/app/resources` in Docker, mounted read-only |
 | `INGEST_SYNC_ON_STARTUP` | `rag.ingest.sync-on-startup` | ingest-static | `false`, `true` in Compose | |
 | `RETRIEVAL_TOP_N` | `rag.retrieval.default-top-n` | retrieval-pre | `20` | Candidates before reranking |
-| `ACRONYMS_FILE` | `rag.retrieval.acronyms-file` | retrieval-pre | `classpath:acronyms.yml` | Acronym dictionary (Story 3 Task 3), a Spring resource location such as `file:/path/acronyms.yml`. A missing or malformed file stops the service at startup |
+| `ACRONYMS_FILE` | `rag.retrieval.acronyms-file` | retrieval-pre | `classpath:acronyms.yml`; `file:/app/config/acronyms.yml` in Compose | Acronym dictionary (Story 3 Task 3), a Spring resource location. Compose mounts `retrieval-pre/src/main/resources/acronyms.yml` there, so an edit only needs `docker compose restart retrieval-pre`. A missing or malformed file stops the service at startup |
 | `RETRIEVAL_MAX_QUERY_LENGTH` | `rag.retrieval.max-query-length` | retrieval-pre | `2000` | Longer queries get a 400 before normalization runs |
 | `RERANK_TOP_K` (was `APP_RERANK_TOP_K`) | `rag.answer.max-context-chunks` | retrieval-post | `5` | Chunks in the prompt |
 | `INGEST_BLOCK_PRIVATE_NETWORKS` (was `APP_INGEST_BLOCK_PRIVATE_NETWORKS`) | `rag.dynamic.block-private-networks` | ingest-dynamic | `true` | Refuses loopback, private, link-local (cloud metadata), CGNAT, multicast and IPv6 ULA addresses. Only tests turn it off |
