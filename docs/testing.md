@@ -52,3 +52,23 @@ wiring and HTTP behaviour. Use `MockMvcTester` with AssertJ for MVC tests.
 
 Real models. Answer quality is measured by the eval harness (`make eval`) against the running stack, and CI only
 checks that the committed report is current. See `.claude/skills/eval-regression/SKILL.md`.
+
+## Story 2 Task 4: negative tests for each control
+
+Every control has a test with the control on. Tests never touch the internet: `UrlGuardTest` uses a fake resolver,
+and `SafeFetcherTest` and `DynamicIngestionIT` use a local `HttpServer`. `SafeFetcherTest`'s guard lets loopback
+through so the local server is reachable and keeps every other rule.
+
+| Control | Test (in `ingest-dynamic/src/test/java/ro/iapc/rag/ingestdynamic`) |
+|---|---|
+| Loopback, private, link-local, metadata, CGNAT, multicast, IPv6 ULA and IPv4-in-IPv6 addresses | `UrlGuardTest.blocksLoopbackPrivateLinkLocalAndMetadataAddresses` (22 addresses), `allowsPublicAddresses` |
+| An allowed name that resolves to a private address | `UrlGuardTest.refusesAnAllowedHostThatResolvesToAPrivateAddress`, `refusesTheWholeHostWhenOneOfItsAddressesIsBlocked` |
+| The connection uses the checked addresses | `UrlGuardTest.returnsTheCheckedAddressesForTheConnection`, `SafeFetcherTest.refusesALoopbackAddressWhenNotExplicitlyLetThrough` (the server gets no request) |
+| Domain allowlist, including IP literals and encoded loopback (`2130706433`, `0x7f.1`) | `UrlGuardTest.refusesUrlsOutsideTheRules`, `refusesToResolveAHostOffTheAllowlist` |
+| HTTPS only | `UrlGuardTest.refusesUrlsOutsideTheRules`, `SafeFetcherTest.refusesAPlainHttpUrlWhenHttpsOnlyIsOn` |
+| Redirects to blocked targets | `SafeFetcherTest.refusesARedirectToTheMetadataAddress`, `refusesARedirectToAnAllowedHostThatResolvesToTheMetadataAddress`, `refusesARedirectToAHostOffTheAllowlist`, `stopsAfterTooManyRedirects` |
+| Timeout | `SafeFetcherTest.timesOutOnASlowServer` |
+| Size limit, with and without `Content-Length` | `SafeFetcherTest.refusesABodyOverTheSizeLimitWithOrWithoutContentLength` |
+| Content type | `SafeFetcherTest.refusesAContentTypeOffTheList` |
+| Scripts and active content | `ContentSanitizerTest.stripsScriptsAndActiveContent`, `stripsActiveHtmlFromMarkdownAndKeepsTheText`, `handlesHostileMarkdownInLinearTime`, `DynamicIngestionIT.ingestsAPageARemotePdfAndRepoDocsAndCarriesOnPastAFailedSource` |
+| Webhook payload with a blocked URL | `DynamicIngestionIT.aSignedEventForABlockedHostIs400` |

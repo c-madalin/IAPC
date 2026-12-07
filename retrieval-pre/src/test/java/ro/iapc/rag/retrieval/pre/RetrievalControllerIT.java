@@ -95,6 +95,34 @@ class RetrievalControllerIT {
     }
 
     @Test
+    void explicitVersionFilterReturnsTheOlderVersion() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"how often do passwords rotate\",\"topN\":10,"
+                                + "\"rawFilters\":{\"version\":[\"0\"],\"doc_id\":[\"policy\"]}}"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$.chunks.length()").isEqualTo(1);
+                    json.assertThat().extractingPath("$.chunks[0].version").isEqualTo("0");
+                    json.assertThat()
+                            .extractingPath("$.chunks[0].text")
+                            .asString()
+                            .contains("thirty days");
+                });
+    }
+
+    @Test
+    void rejectsAVersionFilterWithTwoValues() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"x\",\"rawFilters\":{\"version\":[\"0\",\"1\"]}}"))
+                .hasStatus(400);
+    }
+
+    @Test
     void rejectsFiltersUntilStory3Task1() {
         assertThat(mvc.post()
                         .uri("/retrieve")

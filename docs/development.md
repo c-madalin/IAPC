@@ -65,7 +65,27 @@ curl localhost:8080/ingest-static/manifest
 scripts/reconcile.sh
 curl -X POST "localhost:8080/ingest-static/indexes/reindex?model=mxbai-embed-large"
 curl localhost:8761/eureka/apps -H 'Accept: application/json'     # what's registered
+curl -X POST localhost:8080/ingest-dynamic/sources -H 'Content-Type: application/json' \
+  -d '{"sources":[{"url":"https://en.wikipedia.org/wiki/Server-side_request_forgery"},{"repo":"ossf/scorecard","path":"docs"}]}'
+curl localhost:8080/ingest-dynamic/jobs
+curl -X DELETE "localhost:8080/ingest-dynamic/sources?docId=web:https://en.wikipedia.org/wiki/Server-side_request_forgery"
+curl -X POST "localhost:8080/api/ask?version=1&doc_id=drop:notes.md" -H 'Content-Type: application/json' -d '{"query":"..."}'
 ```
+
+Sign a test webhook with the secret from `.env`:
+
+```bash
+body='{"id":"evt-1","url":"https://en.wikipedia.org/wiki/Multi-factor_authentication"}'
+sig=$(printf '%s' "$body" | openssl dgst -sha256 -hmac "$(grep ^VENDOR_WEBHOOK_SECRET= .env | cut -d= -f2-)" | sed 's/^.*= /sha256=/')
+curl -X POST localhost:8080/ingest-dynamic/webhooks/vendor -H 'Content-Type: application/json' -H "X-Signature: $sig" -d "$body"
+```
+
+The drop folder is `./watch`, mounted read-only into ingest-dynamic. A `.pdf`, `.md`, `.markdown`, `.txt`, `.html`
+or `.htm` file put there is ingested as `drop:<file name>` within about 10 seconds; changing it adds a version and
+deleting it removes every version. Git ignores the folder's contents.
+
+Delete the dynamic documents you ingested before `make eval`. The eval searches the whole store, so extra web
+content changes its numbers: `curl localhost:8080/ingest-static/manifest` lists them with `sourceType` `DYNAMIC`.
 
 ## Troubleshooting
 

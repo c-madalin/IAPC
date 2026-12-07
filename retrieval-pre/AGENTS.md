@@ -29,7 +29,9 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
   `Chunk.similarity` keeps the highest similarity over all variants; recall@k with and without (use `stages.expand` and
   `make eval ARGS="--eval.expand=false"`).
 
-Story 2 Task 2 needs a default `is_latest == true` filter; agree with the Story 2 owner on how it's applied.
+Story 2 Task 2 added a stopgap in `RetrievalService.filterFor`: `version` and `doc_id` filters (one value each),
+and `is_latest == true` only when there is no `version`. Task 3.1's parser replaces it; keep both behaviours and
+`RetrievalControllerIT.explicitVersionFilterReturnsTheOlderVersion` passing.
 
 ## Tests
 

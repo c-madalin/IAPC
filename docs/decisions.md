@@ -79,3 +79,20 @@ same shared code.
 | Re-index (1.4) | Re-embed the stored chunk text from the active table into the new model's table | Old web versions can't be fetched again, and this needs neither `./resources` nor the network |
 | Dynamic doc ids (2.1) | `web:<normalized URL>` for pages and remote files, `repo:<owner>/<repo>/<path>` for repository docs. Normalized means lowercase scheme and host, no fragment or default port, no trailing slash, sorted query parameters. Endpoints take the id as a query parameter | Readable in the golden set, logs and Postman |
 | Golden set (4.4) | The Story 4 owner owns the file and writes the 10 out-of-scope questions. Every other owner appends about 5 questions that exercise their stage | Each stage's with/without measurement needs questions that touch that stage |
+
+### 2026-12-05: Story 2 implementation choices
+
+Proposals from the Story 2 owner, open to review in the PR.
+
+| Topic | Decision | Why |
+|---|---|---|
+| HTTP client for fetching | Apache HttpClient 5 (Boot manages 5.5.2), private to `SafeFetcher` | Its `DnsResolver` hook lets the SSRF guard resolve once and choose the addresses the connection uses. The JDK client can't, and a shared `RestClient.Builder` would pick up Eureka load balancing |
+| SSRF checks | Allowlist of exact host names, then every resolved address checked by its bytes, then the same addresses used to connect; redirects followed by hand and checked per hop | Host-string checks miss `2130706433` and `::ffff:127.0.0.1`, and a second DNS lookup could return a different address |
+| Version checksum | SHA-256 of the cleaned text for pages and Markdown, title included, of the bytes for PDFs | A page whose HTML changes only in a timestamp or token keeps its version. A changed title is a new version, because the title is indexed with the text |
+| Drop folder doc ids (2.3) | `drop:<file name>`. Deleting the file deletes every version | The file name is all the watcher knows, and a removed file shouldn't answer questions |
+| Watcher | Polls size and modification time every 10 s instead of `WatchService` | File events from a bind-mounted folder don't reliably reach the container on macOS and Windows |
+| Job queue | In memory: duplicates of a waiting job are dropped (ingest and delete jobs of one file have different keys, so neither drops the other), failures retried with doubling backoff, refusals not retried; `GET /jobs` shows state | Enough for one instance and the demo. Restart loses retries (open-items.md) |
+| Webhook | HMAC-SHA256 of the raw body in `X-Signature: sha256=<hex>`, constant-time comparison, event id from the body or `X-Event-Id`, 1 h dedupe window | The same scheme as GitHub's `X-Hub-Signature-256` header |
+| Version filter in retrieval-pre (2.2) | retrieval-pre accepts `version` and `doc_id` (one value each) until Story 3 Task 1 replaces it with the full parser | Story 2 Task 2's "explicit version returns older content" needs it now. It edits Story 3's file, so the Story 3 owner reviews it |
+| Demo sources | Wikipedia's "Server-side request forgery" page, CISA's phishing-resistant MFA fact sheet (PDF) and the `docs/` folder of `ossf/scorecard` (Apache-2.0, 9 Markdown files) | Security topics close to the handbook, stable URLs, permissive licence |
+
