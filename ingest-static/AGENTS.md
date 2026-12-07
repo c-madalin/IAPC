@@ -43,6 +43,7 @@ table, reconcile, then `IndexRegistry.activate` (docs/decisions.md, 2026-11-22).
 ## Tests
 
 `DocumentControllerIT` and `StaticIngestionIT` (Testcontainers, fake embeddings) show the pattern.
-`StaticIngestionIT` ingests the sample set in `../resources` (table and multi-column PDFs included), and covers
-skip, update, failed update, delete and orphans, and reconcile. `PdfChunkerTest` in rag-ingest reads the table and
-multi-column fixtures from its own `src/test/resources/pdfs/`.
+`StaticIngestionIT` ingests the test sample set in `src/test/resources/sample-set` (a handbook PDF plus the table
+and multi-column fixtures), and covers skip, update, failed update, delete and orphans, and reconcile.
+`PdfChunkerTest` in rag-ingest reads the table and multi-column fixtures from its own `src/test/resources/pdfs/`.
+Keep test fixtures out of `./resources`. The running stack and the eval ingest that folder.

@@ -42,10 +42,12 @@ import ro.iapc.rag.testsupport.FakeEmbeddingModel;
 import ro.iapc.rag.testsupport.PgvectorTestcontainer;
 
 /**
- * Story 1 end to end: the sample set in {@code ../resources} (including the table and multi-column PDFs) goes in, a
- * changed file replaces the old one, a failed update changes nothing, and a delete leaves no orphans.
+ * Story 1 end to end: the test sample set in {@code src/test/resources/sample-set} (a handbook PDF plus the table and
+ * multi-column fixtures) goes in, a changed file replaces the old one, a failed update changes nothing, and a delete
+ * leaves no orphans. The fixtures live here, not in {@code ./resources}, because the running stack ingests that
+ * folder and the fixtures' password rules outranked the handbook in the eval.
  */
-@SpringBootTest(properties = {"eureka.client.enabled=false", "rag.ingest.resources=file:../resources/*.pdf"})
+@SpringBootTest(properties = {"eureka.client.enabled=false", "rag.ingest.resources=classpath:sample-set/*.pdf"})
 @AutoConfigureMockMvc
 @Import({PgvectorTestcontainer.class, StaticIngestionIT.FailingEmbeddings.class})
 @DirtiesContext
@@ -70,8 +72,8 @@ class StaticIngestionIT {
         }
     }
 
-    private static final Path TABLE_PDF = Path.of("../resources/table.pdf");
-    private static final Path MULTICOLUMN_PDF = Path.of("../resources/multicolumn.pdf");
+    private static final Path TABLE_PDF = Path.of("src/test/resources/sample-set/table.pdf");
+    private static final Path MULTICOLUMN_PDF = Path.of("src/test/resources/sample-set/multicolumn.pdf");
 
     @TempDir
     Path tmp;
