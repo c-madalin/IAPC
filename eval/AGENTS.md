@@ -5,7 +5,8 @@ Owner: `<story-4-owner>`. Package `ro.iapc.rag.eval`. A command-line Spring Boot
 Runs every question in `eval/data/golden-set.json` through the running stack (via the gateway):
 
 - `POST /retrieval-pre/retrieve` for recall@k and MRR over distinct `doc_id`s,
-- `POST /api/ask` for refusal accuracy and citation faithfulness (every cited doc is among the chunks used).
+- `POST /api/ask` for refusal accuracy, citation faithfulness (every cited doc is among the chunks used), and
+  `context_recall_at_k` and `context_mrr` over the chunks the answer used, after reranking (Story 4 Task 1).
 
 Writes `eval/reports/latest.json` with the pipeline hash from `scripts/pipeline-hash.py`. CI compares it with
 `eval/baseline.json`. How to run and when: `.claude/skills/eval-regression/SKILL.md`.

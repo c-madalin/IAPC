@@ -44,8 +44,11 @@ The report records `chatModel`.
 
 ## Reading a report
 
-`metrics` has the summary. `results[]` has one entry per question: `retrievedDocIds` (distinct, in rank order),
-`hit`, `reciprocalRank`, `refused`, `topSimilarity`, `citationsGrounded`, `answer`, `error`. For the Story 4 Task 3
+`metrics` has the summary. `recall_at_k` and `mrr` use retrieval-pre's order. `context_recall_at_k` and
+`context_mrr` use the chunks the answer was built from, in retrieval-post's order, so compare those two with
+`--eval.rerank=false` and `true` to measure the reranker. CI doesn't gate them yet. `results[]` has one entry per
+question: `retrievedDocIds` (distinct, in rank order), `hit`, `reciprocalRank`, `contextDocIds`, `contextHit`,
+`contextReciprocalRank`, `refused`, `topSimilarity`, `citationsGrounded`, `answer`, `error`. For the Story 4 Task 3
 threshold, compare `topSimilarity` of answerable versus unanswerable questions and pick a value that separates them.
 
 ## Moving the baseline
