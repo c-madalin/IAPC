@@ -6,8 +6,10 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
 
 ## Code
 
-- `RetrievalService.retrieve`: refuses queries over `max-query-length`, normalizes the query, logs the original and
-  the normalized text, and runs a similarity search with `topN` (default 20).
+- `RetrievalService.retrieve`: refuses queries over `max-query-length`, normalizes the query, expands acronyms, logs
+  the original and the searched text, and runs a similarity search with `topN` (default 20).
+- `AcronymExpander` (Task 3.3) reads `acronyms.yml` (or `rag.retrieval.acronyms-file`) once at startup through
+  `RetrievalConfiguration`.
 - `QueryNormalizer` (Task 3.2): the ordered rules are its `RULES` list. Keep every rule idempotent and free of nested
   quantifiers; `QueryNormalizerTest` checks both and times adversarial input.
 - `MetadataFilterParser` turns `rawFilters` into a `MetadataFilter` (Task 3.1). The whitelist is its `FIELDS` map.
@@ -26,7 +28,7 @@ Turns a raw question and URL filters into ranked candidate chunks. Also serves n
   fields; AND/OR; committed Postman collection (suggest `docs/postman/`); no filter falls through to the normal flow.
 - [x] 3.2 Ordered, precompiled, idempotent regex rules; ReDoS test under a time limit; polite prefixes and trailing
   question marks stripped (table of at least 15 cases); original query logged.
-- [ ] 3.3 Acronym dictionary in an external editable file (for example `src/main/resources/acronyms.yml`, overridable
+- [x] 3.3 Acronym dictionary in an external editable file (for example `src/main/resources/acronyms.yml`, overridable
   by a file path); search uses acronym and full form; word boundaries; zero matches pass through.
 - [ ] 3.4 Configurable number of variants with result fusion (RRF); latency and token cost logged with a cap;
   fallback to the original query on failure or timeout; the fused score goes into `Chunk.score`, and

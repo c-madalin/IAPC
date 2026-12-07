@@ -87,6 +87,18 @@ class RetrievalControllerIT {
     }
 
     @Test
+    void searchesWithTheAcronymAndItsFullForm() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"Please, how often must IT rotate passwords?\",\"topN\":1}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.normalizedQuery")
+                .isEqualTo("how often must IT rotate passwords (information technology)");
+    }
+
+    @Test
     void rejectsAQueryOverTheLengthLimit() {
         assertThat(mvc.post()
                         .uri("/retrieve")

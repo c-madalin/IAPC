@@ -19,8 +19,8 @@ import ro.iapc.rag.store.VectorIndex;
 import ro.iapc.rag.store.VectorStoreProvider;
 
 /**
- * Retrieval on the active index: filter validation (Story 3 Task 1), query normalization (Task 2), then similarity
- * search. Acronym expansion (Task 3) and multi-query fusion (Task 4) come next.
+ * Retrieval on the active index: filter validation (Story 3 Task 1), query normalization (Task 2), acronym expansion
+ * (Task 3), then similarity search. Multi-query fusion (Task 4) is still to come.
  */
 @Service
 public class RetrievalService {
@@ -38,13 +38,19 @@ public class RetrievalService {
     private final ChunkQueries chunkQueries;
     private final RetrievalProperties properties;
     private final StageTimer timer;
+    private final AcronymExpander acronyms;
 
     public RetrievalService(
-            VectorStoreProvider stores, ChunkQueries chunkQueries, RetrievalProperties properties, StageTimer timer) {
+            VectorStoreProvider stores,
+            ChunkQueries chunkQueries,
+            RetrievalProperties properties,
+            StageTimer timer,
+            AcronymExpander acronyms) {
         this.stores = stores;
         this.chunkQueries = chunkQueries;
         this.properties = properties;
         this.timer = timer;
+        this.acronyms = acronyms;
     }
 
     public RetrieveResponse retrieve(RetrieveRequest request) {
@@ -56,9 +62,14 @@ public class RetrievalService {
         }
         Filter.Expression filter = filterFor(request.rawFilters());
         int topN = Math.min(request.topN() == null ? properties.defaultTopN() : request.topN(), properties.maxTopN());
-        String normalized = QueryNormalizer.normalize(request.query());
+        AcronymExpander.Expansion expansion = acronyms.expand(QueryNormalizer.normalize(request.query()));
+        String normalized = expansion.query();
         // The original query is kept in the log (Story 3 Task 2). Line breaks are escaped so it stays one line.
-        log.info("Query normalized: original=\"{}\" normalized=\"{}\"", oneLine(request.query()), normalized);
+        log.info(
+                "Query prepared: original=\"{}\" searched=\"{}\" acronyms={}",
+                oneLine(request.query()),
+                normalized,
+                expansion.acronyms());
 
         List<Chunk> chunks = timer.time(
                 "vector_search",

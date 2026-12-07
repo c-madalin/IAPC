@@ -12,8 +12,9 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Branch protection | Not enabled yet. Settings in `docs/branch-protection.md`; needs the repo admin (c-madalin) | repo admin |
 | Numeric targets to agree with the product owner | Watcher latency (30 s proposed), ReDoS time limit (100 ms per adversarial query of 2000 characters used in `QueryNormalizerTest`; 2000 characters is also the query cap), multi-query latency and token caps, similarity threshold, eval tolerance (0.02) | each story owner |
 | Second embedding model for the re-index demo | `mxbai-embed-large` (1024 dims) is listed in `rag.store.models` as a candidate | Story 1 |
-| Golden set size | 14 starter questions in `eval/data/golden-set.json`; Story 4 Task 4 needs at least 30 including unanswerable ones | Story 4 |
+| Golden set size | 19 questions in `eval/data/golden-set.json` (14 starter, 5 from Story 3); Story 4 Task 4 needs at least 30 including unanswerable ones | Story 4 |
 | OR across different filter fields | The parser (Story 3 Task 1) has OR only within one key and AND between keys, as agreed on 2026-11-22. Ask the product owner whether "AND/OR" also needs `source=a OR page>5` | Story 3 |
+| Eval report for Story 3 | The golden set and retrieval-pre changed, so `eval/reports/latest.json` is stale and CI's eval-check fails until someone runs `make eval` with Ollama (the MacBook) and commits the report. Compare recall@k and MRR with `eval/baseline.json` | Story 3 |
 | Postman collection run | `docs/postman/iapc-filters.postman_collection.json` has not been run against a stack with ingested PDFs yet. Run it on a machine with Ollama | Story 3 |
 | Where the cross-encoder runs | Story 4 Task 1. Ollama has no reranking API, so the options are ONNX Runtime or DJL inside retrieval-post, or a sidecar container (see retrieval-post's `AGENTS.md`) | Story 4 |
 | Fewer than topN results with filters | pgvector's HNSW index filters after the index scan, so once old versions pile up, a default `is_latest` search can return fewer than `topN` chunks. Check `hnsw.ef_search` or iterative scans when it shows up. `DynamicIngestionIT` saw an empty result with fake embeddings when the query shared no word with the document | Stories 2 and 3 |
@@ -28,7 +29,7 @@ Everything still undecided or stubbed, in one place. When you resolve one, delet
 | Story / task | Stub today |
 |---|---|
 | 1.1 | The manual check of 20 random chunks is still to be done (`docs/story-1-chunk-check.md`) |
-| 3.3, 3.4 | Not started; `stages.expand` is ignored |
+| 3.4 | Not started; `stages.expand` is ignored |
 | 4.1 | No reranker; `stages.rerank` is ignored |
 | 4.2 | No stitching; the neighbors endpoint exists in retrieval-pre |
 | 4.3 | Citation headers and a grounded prompt exist; no similarity threshold |

@@ -40,6 +40,12 @@ whitespace, strip polite openings ("Hi,", "please", "could you tell me", "I'd li
 similar), strip trailing `?`, `!` and polite closings ("please", "thanks"). The case is kept. A query that the rules
 would empty (for example "please?") is searched as sent, trimmed.
 
+Acronym expansion (Story 3 Task 3) runs after normalization. Every acronym from the dictionary
+(`retrieval-pre/src/main/resources/acronyms.yml`) that appears as a whole word, case-sensitive, gets its full form
+appended in brackets, at most 5 per query: `Is MFA mandatory` is searched as
+`Is MFA mandatory (Multi-Factor Authentication)`. A full form already in the query isn't added again, and a query
+without acronyms is searched unchanged.
+
 Filters (Story 3 Task 1). Each key of `rawFilters` is `field` or `field[op]`, and each value list holds strings:
 
 | Field | Type | Operators |

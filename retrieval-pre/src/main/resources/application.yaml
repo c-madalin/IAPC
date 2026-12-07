@@ -17,3 +17,4 @@ rag:
     default-top-n: ${RETRIEVAL_TOP_N:20}
     max-top-n: 100
     max-query-length: ${RETRIEVAL_MAX_QUERY_LENGTH:2000}
+    acronyms-file: ${ACRONYMS_FILE:classpath:acronyms.yml}

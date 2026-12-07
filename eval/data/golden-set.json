@@ -14,6 +14,11 @@
     {"id": "q11", "question": "How often is the security handbook formally reviewed?", "expectedDocIds": ["static:updatecycle_checklist.pdf"], "answerable": true},
     {"id": "q12", "question": "What is the company's parental leave policy?", "expectedDocIds": [], "answerable": false},
     {"id": "q13", "question": "What was EAAlgorithm's revenue last year?", "expectedDocIds": [], "answerable": false},
-    {"id": "q14", "question": "Which programming language is used for the mobile app?", "expectedDocIds": [], "answerable": false}
+    {"id": "q14", "question": "Which programming language is used for the mobile app?", "expectedDocIds": [], "answerable": false},
+    {"id": "q15", "question": "Hi, could you tell me which identity providers we use for SSO?", "expectedDocIds": ["static:authentication_datahandling.pdf"], "answerable": true},
+    {"id": "q16", "question": "Please, when do I need DPO approval to export customer data?", "expectedDocIds": ["static:compliance_responsibilities.pdf"], "answerable": true},
+    {"id": "q17", "question": "In which CI/CD stage do we run SAST?", "expectedDocIds": ["static:secure_development.pdf"], "answerable": true},
+    {"id": "q18", "question": "Does the handbook cover BYOD laptops?", "expectedDocIds": ["static:scope_roles.pdf"], "answerable": true},
+    {"id": "q19", "question": "How must PII from EU residents be handled, thanks!", "expectedDocIds": ["static:authentication_datahandling.pdf"], "answerable": true}
   ]
 }
