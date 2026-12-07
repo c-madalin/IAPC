@@ -9,8 +9,11 @@
    NVIDIA machine you can run it in a container instead. Set `OLLAMA_BASE_URL=http://ollama:11434` in `.env` and
    start with `docker compose --profile ollama-gpu up -d`. The `ollama-pull` job downloads the models. This needs
    the NVIDIA Container Toolkit.
-4. `make env`, then put a password in `POSTGRES_PASSWORD` and any random string in `VENDOR_WEBHOOK_SECRET`.
-5. IntelliJ: open the root `pom.xml` as a project. Install the "palantir-java-format" plugin so the IDE formats like
+4. Nothing to do for the reranker. On its first start retrieval-post downloads the pinned cross-encoder (90 MB)
+   from Hugging Face into the `rerank-models` volume and checks its SHA-256. Until that's done, answers keep the
+   vector order. `make nuke` deletes the volume, and the next start downloads the model again.
+5. `make env`, then put a password in `POSTGRES_PASSWORD` and any random string in `VENDOR_WEBHOOK_SECRET`.
+6. IntelliJ: open the root `pom.xml` as a project. Install the "palantir-java-format" plugin so the IDE formats like
    `make fmt`.
 
 ### Linux firewall (ufw, firewalld)

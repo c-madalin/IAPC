@@ -24,7 +24,9 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests -Dspotl
 
 FROM eclipse-temurin:21-jre
 ARG MODULE
-RUN useradd --system --uid 10001 app
+RUN useradd --system --uid 10001 app \
+    # retrieval-post caches its reranker model here. A named volume mounted on it starts with this owner.
+    && mkdir -p /app/models && chown app:app /app/models
 WORKDIR /app
 COPY --from=build /src/${MODULE}/target/${MODULE}-*.jar app.jar
 USER app
