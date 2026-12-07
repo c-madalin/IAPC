@@ -1,5 +1,8 @@
 server:
   port: 8081
+  tomcat:
+    # Metadata filters use brackets, as in ?page[gte]=3. Tomcat refuses them unencoded without this.
+    relaxed-query-chars: "[,]"
 
 spring:
   application:
