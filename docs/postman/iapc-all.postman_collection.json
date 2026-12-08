@@ -1,0 +1,1385 @@
+{
+  "info": {
+    "name": "IAPC endpoints",
+    "description": "Every endpoint of the IAPC stack, through the gateway. Run the folders in order: ingest-static syncs the PDFs and the later folders use the variables earlier requests save. Needs `make up`, Ollama with the models from .env, and webhookSecret set to VENDOR_WEBHOOK_SECRET. The last folder deletes and rebuilds data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "ingest-static (Story 1)",
+      "description": "Static PDF ingestion. Run Sync first on a fresh stack: the other folders need ingested chunks.",
+      "item": [
+        {
+          "name": "Sync the PDFs in resources/",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"returns manifest entries\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/documents/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "documents",
+                "sync"
+              ],
+              "query": []
+            },
+            "description": "Ingests every PDF in rag.ingest.resources. A second run reports the same entries and writes nothing new, because the checksums match."
+          }
+        },
+        {
+          "name": "Manifest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test(\"has rows\", () => pm.expect(rows.length).to.be.above(0));",
+                  "const row = rows.find(r => r.sourceType === \"STATIC\") || rows[0];",
+                  "if (row) { pm.collectionVariables.set(\"staticDocId\", row.docId); }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/manifest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "manifest"
+              ],
+              "query": []
+            },
+            "description": "Every manifest row, static and dynamic. Saves the first static doc id into staticDocId."
+          }
+        },
+        {
+          "name": "Reconcile manifest and vector table",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no drift\", () => pm.expect(pm.response.json().drift).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/manifest/reconcile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "manifest",
+                "reconcile"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "400: re-index to the active model",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/indexes/reindex?model={{embeddingModel}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "indexes",
+                "reindex"
+              ],
+              "query": [
+                {
+                  "key": "model",
+                  "value": "{{embeddingModel}}"
+                }
+              ]
+            },
+            "description": "Re-indexing needs a different model, so the active one is refused. Safe to run."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ingest-dynamic (Story 2)",
+      "description": "Web and repository ingestion. The URLs must be on INGEST_ALLOWED_DOMAINS.",
+      "item": [
+        {
+          "name": "Ingest a web page",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json()[0];",
+                  "pm.test(\"ingested or unchanged\", () => pm.expect([\"INGESTED\", \"UNCHANGED\"]).to.include(r.status));",
+                  "pm.collectionVariables.set(\"dynamicDocId\", r.docId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "sources"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sources\": [\n    {\n      \"url\": \"https://en.wikipedia.org/wiki/Multi-factor_authentication\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Fetches the page now. A second run returns UNCHANGED. Saves the doc id into dynamicDocId."
+          }
+        },
+        {
+          "name": "400: empty source list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "sources"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sources\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Source refused by the domain allowlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"FAILED\", () => pm.expect(pm.response.json()[0].status).to.eql(\"FAILED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/sources",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "sources"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sources\": [\n    {\n      \"url\": \"http://169.254.169.254/latest/meta-data/\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "One failed source doesn't fail the request. It comes back with status FAILED and an error."
+          }
+        },
+        {
+          "name": "Vendor webhook (signed)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"eventId\", \"postman-\" + Date.now());",
+                  "const secret = pm.collectionVariables.get(\"webhookSecret\") || pm.environment.get(\"webhookSecret\");",
+                  "const sig = CryptoJS.HmacSHA256(pm.request.body.raw, secret).toString(CryptoJS.enc.Hex);",
+                  "pm.collectionVariables.set(\"signature\", \"sha256=\" + sig);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202\", () => pm.response.to.have.status(202));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"queued\", () => pm.expect(r.status).to.eql(\"queued\"));",
+                  "pm.collectionVariables.set(\"jobId\", r.jobId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Event-Id",
+                "value": "{{eventId}}"
+              },
+              {
+                "key": "X-Signature",
+                "value": "{{signature}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/webhooks/vendor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "webhooks",
+                "vendor"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url\": \"https://en.wikipedia.org/wiki/Multi-factor_authentication\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "The pre-request script signs the raw body with webhookSecret, which must equal VENDOR_WEBHOOK_SECRET in .env. Each run uses a new event id, so it is never a duplicate. Saves the job id into jobId."
+          }
+        },
+        {
+          "name": "401: wrong webhook signature",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Signature",
+                "value": "sha256=0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/webhooks/vendor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "webhooks",
+                "vendor"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"postman-bad-signature\",\n  \"url\": \"https://en.wikipedia.org/wiki/Multi-factor_authentication\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Jobs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"is a list\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "jobs"
+              ],
+              "query": []
+            },
+            "description": "Watcher and webhook jobs, newest first. Kept in memory, last 200."
+          }
+        },
+        {
+          "name": "One job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"has a state\", () => pm.expect(pm.response.json().state).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/jobs/{{jobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "jobs",
+                "{{jobId}}"
+              ],
+              "query": []
+            },
+            "description": "Uses the jobId saved by the signed webhook request. Repeat it to watch the state move to DONE."
+          }
+        },
+        {
+          "name": "404: unknown job",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/jobs/no-such-job",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "jobs",
+                "no-such-job"
+              ],
+              "query": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "retrieval-pre (Story 3)",
+      "description": "Filters, normalization, acronym expansion and vector search. The filter cases are in iapc-filters.postman_collection.json.",
+      "item": [
+        {
+          "name": "Retrieve with normalization and acronyms",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"polite opening stripped and MFA expanded\", () => {",
+                  "  pm.expect(r.normalizedQuery).to.not.match(/^Hi/);",
+                  "  pm.expect(r.normalizedQuery).to.include(\"Multi-Factor Authentication\");",
+                  "});",
+                  "pm.test(\"has chunks\", () => pm.expect(r.chunks.length).to.be.above(0));",
+                  "const c = r.chunks[0];",
+                  "pm.collectionVariables.set(\"chunkDocId\", c.docId);",
+                  "pm.collectionVariables.set(\"chunkVersion\", c.version);",
+                  "pm.collectionVariables.set(\"chunkIndex\", c.chunkIndex);",
+                  "pm.collectionVariables.set(\"candidates\", JSON.stringify(r.chunks));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-pre/retrieve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-pre",
+                "retrieve"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Hi, could you tell me if MFA is mandatory?\",\n  \"rawFilters\": {},\n  \"topN\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Saves the first chunk's doc id, version and index for the neighbors request, and every chunk into candidates for retrieval-post."
+          }
+        },
+        {
+          "name": "Retrieve with a filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only that source\", () => pm.response.json().chunks.forEach(c => pm.expect(c.source).to.eql(\"authentication_datahandling.pdf\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-pre/retrieve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-pre",
+                "retrieve"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"rawFilters\": {\n    \"source\": [\n      \"authentication_datahandling.pdf\"\n    ],\n    \"page[gte]\": [\n      \"1\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "400: invalid filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"lists the valid fields\", () => pm.expect(pm.response.json().detail).to.include(\"Valid fields\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-pre/retrieve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-pre",
+                "retrieve"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"rawFilters\": {\n    \"is_latest\": [\n      \"false\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "400: blank query",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-pre/retrieve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-pre",
+                "retrieve"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \" \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Neighbor chunks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"same document\", () => pm.response.json().chunks.forEach(c => pm.expect(c.docId).to.eql(pm.collectionVariables.get(\"chunkDocId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-pre/chunks/neighbors?docId={{chunkDocId}}&version={{chunkVersion}}&index={{chunkIndex}}&window=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-pre",
+                "chunks",
+                "neighbors"
+              ],
+              "query": [
+                {
+                  "key": "docId",
+                  "value": "{{chunkDocId}}"
+                },
+                {
+                  "key": "version",
+                  "value": "{{chunkVersion}}"
+                },
+                {
+                  "key": "index",
+                  "value": "{{chunkIndex}}"
+                },
+                {
+                  "key": "window",
+                  "value": "1"
+                }
+              ]
+            },
+            "description": "Chunks at index - 1 to index + 1 of the chunk saved by the first retrieve request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "retrieval-post (Story 4)",
+      "description": "Reranking and the grounded answer. Calls the chat model, so a request can take several seconds.",
+      "item": [
+        {
+          "name": "Answer from candidates (reranked)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"at most 5 chunks in the context\", () => pm.expect(r.rankedChunks.length).to.be.at.most(5));",
+                  "pm.test(\"has an answer\", () => pm.expect(r.answer).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-post/answer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-post",
+                "answer"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"chunks\": {{candidates}},\n  \"stages\": {\"rerank\": true}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Uses the candidates saved by retrieval-pre's first request. If the reranker model hasn't loaded yet, the chunks keep the vector order."
+          }
+        },
+        {
+          "name": "Answer without reranking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-post/answer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-post",
+                "answer"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"chunks\": {{candidates}},\n  \"stages\": {\"rerank\": false}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Compare rankedChunks with the reranked request."
+          }
+        },
+        {
+          "name": "Refuses with no chunks",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"refused\", () => pm.expect(pm.response.json().refused).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/retrieval-post/answer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "retrieval-post",
+                "answer"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"chunks\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Refuses without calling the chat model."
+          }
+        }
+      ]
+    },
+    {
+      "name": "rag-api (full pipeline)",
+      "description": "The public endpoint. The gateway routes /api/** to rag-api.",
+      "item": [
+        {
+          "name": "Ask",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"has an answer and timings\", () => { pm.expect(r.answer).to.be.a(\"string\"); pm.expect(r.timingsMs).to.be.an(\"object\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ask"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ask with a filter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ask?source=authentication_datahandling.pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ask"
+              ],
+              "query": [
+                {
+                  "key": "source",
+                  "value": "authentication_datahandling.pdf"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ask with reranking off",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ask"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"Is multi-factor authentication mandatory?\",\n  \"stages\": {\n    \"rerank\": false\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ask an out-of-scope question",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ask"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"What is the capital of Australia?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Should be refused once Story 4 Task 3 adds the threshold. Until then, check the answer by hand."
+          }
+        },
+        {
+          "name": "400: blank query",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/ask",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ask"
+              ],
+              "query": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Changes data (run on purpose)",
+      "description": "These requests delete or rebuild data. They are last so a collection run reaches them only after everything else.",
+      "item": [
+        {
+          "name": "Delete the dynamic document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/sources?docId={{dynamicDocId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "sources"
+              ],
+              "query": [
+                {
+                  "key": "docId",
+                  "value": "{{dynamicDocId}}"
+                }
+              ]
+            },
+            "description": "Removes every version of the page ingested above. Run 'Ingest a web page' again to restore it."
+          }
+        },
+        {
+          "name": "400: delete a static doc through ingest-dynamic",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-dynamic/sources?docId={{staticDocId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-dynamic",
+                "sources"
+              ],
+              "query": [
+                {
+                  "key": "docId",
+                  "value": "{{staticDocId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete a static document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no orphaned vectors\", () => pm.expect(pm.response.json().orphanedVectors).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/documents/{{staticDocId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "documents",
+                "{{staticDocId}}"
+              ],
+              "query": []
+            },
+            "description": "Removes the chunks of the doc saved by Manifest. The next request re-ingests it."
+          }
+        },
+        {
+          "name": "Sync again to restore it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/documents/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "documents",
+                "sync"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "404: delete an unknown static document",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/documents/static:no-such-file.pdf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "documents",
+                "static:no-such-file.pdf"
+              ],
+              "query": []
+            }
+          }
+        },
+        {
+          "name": "Re-index with another embedding model",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get(\"runReindex\") !== \"true\") { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no drift\", () => pm.expect(pm.response.json().drift).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/ingest-static/indexes/reindex?model={{reindexModel}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "ingest-static",
+                "indexes",
+                "reindex"
+              ],
+              "query": [
+                {
+                  "key": "model",
+                  "value": "{{reindexModel}}"
+                }
+              ]
+            },
+            "description": "Copies the latest chunks into a new vector table for reindexModel and switches the active index to it. Pull the model into Ollama first. Skipped unless the runReindex variable is true."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "webhookSecret",
+      "value": "",
+      "description": "Must equal VENDOR_WEBHOOK_SECRET in .env"
+    },
+    {
+      "key": "embeddingModel",
+      "value": "nomic-embed-text",
+      "description": "The active model, EMBEDDING_MODEL in .env"
+    },
+    {
+      "key": "reindexModel",
+      "value": "mxbai-embed-large",
+      "description": "Target of the re-index request"
+    },
+    {
+      "key": "runReindex",
+      "value": "false",
+      "description": "Set to true to run the re-index request"
+    },
+    {
+      "key": "staticDocId",
+      "value": ""
+    },
+    {
+      "key": "dynamicDocId",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "signature",
+      "value": ""
+    },
+    {
+      "key": "jobId",
+      "value": ""
+    },
+    {
+      "key": "chunkDocId",
+      "value": ""
+    },
+    {
+      "key": "chunkVersion",
+      "value": ""
+    },
+    {
+      "key": "chunkIndex",
+      "value": ""
+    },
+    {
+      "key": "candidates",
+      "value": "[]"
+    }
+  ]
+}

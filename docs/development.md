@@ -80,6 +80,12 @@ curl -g -X POST "localhost:8080/api/ask?source=scope_roles.pdf&source=secure_dev
 
 `docs/postman/iapc-filters.postman_collection.json` has the filter examples for Postman, each with a test.
 
+`docs/postman/iapc-all.postman_collection.json` has every endpoint, one folder per service, all through the gateway.
+Import it, set the `webhookSecret` collection variable to `VENDOR_WEBHOOK_SECRET` from `.env`, and run the folders
+in order: later requests use the doc ids, chunks and job id that earlier ones save. The last folder deletes a
+document and syncs it back. Its re-index request switches the active vector table, so it only runs when
+`runReindex` is `true`.
+
 retrieval-pre reads its acronym dictionary from `retrieval-pre/src/main/resources/acronyms.yml`, which Compose
 mounts into the container. After editing it, run `docker compose restart retrieval-pre`.
 
