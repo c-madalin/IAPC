@@ -13,5 +13,7 @@ Update the matching page in the same commit as any change. `AGENTS.md` has the t
 | [decisions.md](decisions.md) | What the team decided and why, and where the repo differs from the professor's notes |
 | [open-items.md](open-items.md) | Placeholders, stubs and open questions |
 | [branch-protection.md](branch-protection.md) | GitHub settings for `main` |
+| [retrieval-pre/README.md](../retrieval-pre/README.md) | What Story 3 built: filters, query normalization, acronym expansion |
+| [retrieval-post/README.md](../retrieval-post/README.md) | What Story 4 built so far: the cross-encoder reranker |
 | [epic-1-tasks.md](epic-1-tasks.md) | The professor's stories, tasks and acceptance criteria (his text, unedited) |
 | [story-1-task-1.md](story-1-task-1.md), [story-1-task-2.md](story-1-task-2.md), [story-1-task-3.md](story-1-task-3.md), [story-1-task-4.md](story-1-task-4.md) | Implementation notes and verification references for Story 1 |
