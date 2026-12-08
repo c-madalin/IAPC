@@ -126,4 +126,5 @@ Markdown have no `page`. Doc ids are `web:<normalized URL>`, `repo:<owner>/<repo
 ## Through the gateway
 
 Each service is also reachable as `http://localhost:8080/<service-id>/<path>`, for example
-`/retrieval-pre/retrieve` or `/ingest-static/manifest`. Story 3 Task 1's Postman collection should use these URLs.
+`/retrieval-pre/retrieve` or `/ingest-static/manifest`. `docs/postman/iapc-all.postman_collection.json` calls every
+endpoint this way.
