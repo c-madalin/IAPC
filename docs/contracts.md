@@ -23,7 +23,8 @@ sets them to measure the pipeline with and without each stage.
 ## rag-api
 
 `POST /api/ask` (public, through the gateway). Body `{"query": "...", "stages": {...}}`. Every URL query parameter
-is a metadata filter, forwarded untouched to retrieval-pre, for example `POST /api/ask?source=policy.pdf`.
+is a metadata filter, forwarded untouched to retrieval-pre, for example `POST /api/ask?source=policy.pdf` (syntax
+under retrieval-pre).
 
 Response: `answer`, `citations[]`, `refused`, `rankedChunks[]`, `topSimilarity`, `normalizedQuery`, `timingsMs`
 (stage name to milliseconds). 400 for a blank query or an invalid filter, 502 when a stage fails.
@@ -31,11 +32,41 @@ Response: `answer`, `citations[]`, `refused`, `rankedChunks[]`, `topSimilarity`,
 ## retrieval-pre (Story 3)
 
 `POST /retrieve`. Body `{"query", "rawFilters": {"field": ["value", ...]}, "topN", "stages"}`. Returns
-`{"chunks": [...], "normalizedQuery"}`, best first. 400 for a blank query or invalid filters. The 400 for invalid
-filters must list the valid fields (Story 3 Task 1). Without filters, only chunks with `is_latest == true` are
-searched. Until Story 3 Task 1 parses filters, two fields are accepted, each with exactly one value: `version`
-searches that version instead of the latest (Story 2 Task 2), and `doc_id` narrows the search to one document. Any
-other field is a 400. Through rag-api: `POST /api/ask?version=1&doc_id=drop:laptop-policy.md`.
+`{"chunks": [...], "normalizedQuery"}`, best first. `normalizedQuery` is the text that was embedded and searched.
+400 for a blank query, a query over `rag.retrieval.max-query-length` characters (2000), or invalid filters.
+
+Normalization (Story 3 Task 2) runs these rules in order: Unicode NFKC, invisible characters to spaces, collapse
+whitespace, strip polite openings ("Hi,", "please", "could you tell me", "I'd like to know", "do you know if" and
+similar), strip trailing `?`, `!` and polite closings ("please", "thanks"). The case is kept. A query that the rules
+would empty (for example "please?") is searched as sent, trimmed.
+
+Acronym expansion (Story 3 Task 3) runs after normalization. Every acronym from the dictionary
+(`retrieval-pre/src/main/resources/acronyms.yml`) that appears as a whole word, case-sensitive, gets its full form
+appended in brackets, at most 5 per query: `Is MFA mandatory` is searched as
+`Is MFA mandatory (Multi-Factor Authentication)`. A full form already in the query isn't added again, and a query
+without acronyms is searched unchanged.
+
+Filters (Story 3 Task 1). Each key of `rawFilters` is `field` or `field[op]`, and each value list holds strings:
+
+| Field | Type | Operators |
+|---|---|---|
+| `doc_id` | text | `eq`, `ne`, `in` |
+| `source` | text | `eq`, `ne`, `in` |
+| `version` | text | `eq`, `in` |
+| `page` | whole number | `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` |
+
+- No operator means `eq`. Several values under one key are OR; for `ne` they mean "none of these". `in` also splits
+  a value on commas.
+- Different keys are AND, so `page[gte]=2&page[lte]=5` is a range.
+- Without filters, only chunks with `is_latest == true` are searched. With filters, `is_latest == true` is ANDed
+  in, unless a key is on `version`: then the named versions are searched instead (Story 2 Task 2).
+- Limits: 10 keys, 20 values per key, 200 characters per value.
+- Anything else is a 400 whose `detail` names the problem and lists the valid fields with their operators, for
+  example `Invalid filter: unknown filter field 'is_latest'. Valid fields: doc_id (eq, ne, in), ...`.
+
+Through rag-api the same keys are URL query parameters: `POST /api/ask?source=a.pdf&source=b.pdf&page[gte]=3`.
+rag-api's Tomcat accepts unencoded brackets (`server.tomcat.relaxed-query-chars`); `%5B` and `%5D` work too. The
+Postman collection in `docs/postman/` has an example of each.
 
 `GET /chunks/neighbors?docId=&version=&index=&window=1`. Chunks of the same document version with `chunkIndex`
 in `[index - window, index + window]`, ordered by index. `version` is optional; without it, chunks of every

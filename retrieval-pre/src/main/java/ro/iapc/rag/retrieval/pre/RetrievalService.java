@@ -2,7 +2,6 @@ package ro.iapc.rag.retrieval.pre;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -20,8 +19,8 @@ import ro.iapc.rag.store.VectorIndex;
 import ro.iapc.rag.store.VectorStoreProvider;
 
 /**
- * Walking-skeleton retrieval: plain similarity search on the active index. Story 3 adds, in this order: filter
- * validation (Task 1), query normalization (Task 2), acronym expansion (Task 3) and multi-query fusion (Task 4).
+ * Retrieval on the active index: filter validation (Story 3 Task 1), query normalization (Task 2), acronym expansion
+ * (Task 3), then similarity search. Multi-query fusion (Task 4) is still to come.
  */
 @Service
 public class RetrievalService {
@@ -35,29 +34,42 @@ public class RetrievalService {
     static final Filter.Expression LATEST_ONLY =
             new FilterExpressionBuilder().eq(MetadataKeys.IS_LATEST, true).build();
 
-    /** The only filters accepted until Story 3 Task 1 parses the rest. Story 2 Task 2 needs both. */
-    static final Set<String> VERSION_FILTERS = Set.of(MetadataKeys.VERSION, MetadataKeys.DOC_ID);
-
     private final VectorStoreProvider stores;
     private final ChunkQueries chunkQueries;
     private final RetrievalProperties properties;
     private final StageTimer timer;
+    private final AcronymExpander acronyms;
 
     public RetrievalService(
-            VectorStoreProvider stores, ChunkQueries chunkQueries, RetrievalProperties properties, StageTimer timer) {
+            VectorStoreProvider stores,
+            ChunkQueries chunkQueries,
+            RetrievalProperties properties,
+            StageTimer timer,
+            AcronymExpander acronyms) {
         this.stores = stores;
         this.chunkQueries = chunkQueries;
         this.properties = properties;
         this.timer = timer;
+        this.acronyms = acronyms;
     }
 
     public RetrieveResponse retrieve(RetrieveRequest request) {
         if (request.query() == null || request.query().isBlank()) {
             throw new IllegalArgumentException("query must not be blank");
         }
+        if (request.query().length() > properties.maxQueryLength()) {
+            throw new IllegalArgumentException("query is longer than " + properties.maxQueryLength() + " characters");
+        }
         Filter.Expression filter = filterFor(request.rawFilters());
         int topN = Math.min(request.topN() == null ? properties.defaultTopN() : request.topN(), properties.maxTopN());
-        String normalized = request.query().strip();
+        AcronymExpander.Expansion expansion = acronyms.expand(QueryNormalizer.normalize(request.query()));
+        String normalized = expansion.query();
+        // The original query is kept in the log (Story 3 Task 2). Line breaks are escaped so it stays one line.
+        log.info(
+                "Query prepared: original=\"{}\" searched=\"{}\" acronyms={}",
+                oneLine(request.query()),
+                normalized,
+                expansion.acronyms());
 
         List<Chunk> chunks = timer.time(
                 "vector_search",
@@ -77,40 +89,29 @@ public class RetrievalService {
     }
 
     /**
-     * Builds the search filter. No filter means the latest version only. {@code version} (one value) searches that
-     * version instead, which is how older content of a dynamic document is reached (Story 2 Task 2), and
-     * {@code doc_id} (one value) narrows to one document. Chunks still being written have no {@code version}, so a
-     * version filter never matches them. Any other field is refused.
-     *
-     * <p>TODO(story-3-task-1): replace with the validated filter parser and AND the default with the parsed filters.
+     * Builds the search filter. No filter parameters means the latest version only. Otherwise the parsed conditions
+     * are ANDed with {@code is_latest == true}, unless one of them is on {@code version}: that searches the named
+     * version instead, which is how older content of a dynamic document is reached (Story 2 Task 2). Chunks still
+     * being written have no {@code version}, so a version filter never matches them.
      */
     static Filter.Expression filterFor(Map<String, List<String>> rawFilters) {
-        if (rawFilters == null || rawFilters.isEmpty()) {
+        MetadataFilter parsed = MetadataFilterParser.parse(rawFilters);
+        if (parsed == null) {
             return LATEST_ONLY;
         }
-        for (String field : rawFilters.keySet()) {
-            if (!VERSION_FILTERS.contains(field)) {
-                throw new IllegalArgumentException("Unsupported filter field: " + field + ". Valid fields: "
-                        + VERSION_FILTERS.stream().sorted().toList());
-            }
+        if (parsed.pinsVersion()) {
+            return parsed.expression();
         }
+        // build() drops a top-level group, so group again: && binds tighter than || in the JSON path.
         FilterExpressionBuilder b = new FilterExpressionBuilder();
-        String version = single(rawFilters, MetadataKeys.VERSION);
-        String docId = single(rawFilters, MetadataKeys.DOC_ID);
-        FilterExpressionBuilder.Op base =
-                version != null ? b.eq(MetadataKeys.VERSION, version) : b.eq(MetadataKeys.IS_LATEST, true);
-        return (docId == null ? base : b.and(base, b.eq(MetadataKeys.DOC_ID, docId))).build();
+        return b.and(
+                        new FilterExpressionBuilder.Op(LATEST_ONLY),
+                        b.group(new FilterExpressionBuilder.Op(parsed.expression())))
+                .build();
     }
 
-    private static String single(Map<String, List<String>> rawFilters, String field) {
-        List<String> values = rawFilters.get(field);
-        if (values == null) {
-            return null;
-        }
-        if (values.size() != 1 || values.getFirst() == null || values.getFirst().isBlank()) {
-            throw new IllegalArgumentException("Filter " + field + " takes exactly one value, got " + values);
-        }
-        return values.getFirst().strip();
+    private static String oneLine(String s) {
+        return s.replace("\r", "\\r").replace("\n", "\\n");
     }
 
     /** Chunks around {@code index} in the same document version, for neighbor stitching in retrieval-post. */

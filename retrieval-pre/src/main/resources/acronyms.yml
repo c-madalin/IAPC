@@ -1,0 +1,45 @@
+# Acronyms that retrieval-pre expands in queries (Story 3 Task 3). Matching is case-sensitive and whole-word, and
+# a plural "s" (APIs) also matches. The full form is appended to the query unless the query already contains it.
+#
+# Override the whole file with ACRONYMS_FILE, for example ACRONYMS_FILE=file:/app/config/acronyms.yml.
+# Quote a key that YAML would read as a boolean or a number ("NO", "ON", "Y").
+# Entries come from the acronyms in resources/*.pdf, spelled the way the PDFs spell them out where they do.
+acronyms:
+  AD: Active Directory
+  AES: Advanced Encryption Standard
+  API: application programming interface
+  ASVS: Application Security Verification Standard
+  AUP: Acceptable Use Policy
+  AWS: Amazon Web Services
+  BYOD: Bring Your Own Device
+  CI/CD: continuous integration and continuous delivery
+  CIA: confidentiality, integrity, and availability
+  CSF: Cybersecurity Framework
+  CVE: Common Vulnerabilities and Exposures
+  CWE: Common Weakness Enumeration
+  DAST: dynamic application security testing
+  DPO: Data Protection Officer
+  EU: European Union
+  GDPR: General Data Protection Regulation
+  HR: human resources
+  IAST: interactive application security testing
+  ISO: International Organization for Standardization
+  IT: information technology
+  MFA: Multi-Factor Authentication
+  NIST: National Institute of Standards and Technology
+  NVD: National Vulnerability Database
+  OWASP: Open Worldwide Application Security Project
+  PII: personally identifiable information
+  RACI: Responsible, Accountable, Consulted, Informed
+  RBAC: role-based access control
+  RCE: Remote Code Execution
+  SAST: static application security testing
+  SDLC: software development life cycle
+  SIEM: security information and event management
+  SLA: service level agreement
+  SOC: System and Organization Controls
+  SSO: Single Sign-On
+  TLS: Transport Layer Security
+  VPN: virtual private network
+  WAF: web application firewall
+  ZAP: Zed Attack Proxy

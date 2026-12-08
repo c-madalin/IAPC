@@ -72,6 +72,46 @@ class RetrievalControllerIT {
     }
 
     @Test
+    void searchesWithTheNormalizedQuery() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"Hi, could you please tell me how often passwords rotate?\","
+                                + "\"topN\":1}"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$.normalizedQuery").isEqualTo("how often passwords rotate");
+                    json.assertThat().extractingPath("$.chunks[0].chunkIndex").isEqualTo(1);
+                });
+    }
+
+    @Test
+    void searchesWithTheAcronymAndItsFullForm() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"Please, how often must IT rotate passwords?\",\"topN\":1}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.normalizedQuery")
+                .isEqualTo("how often must IT rotate passwords (information technology)");
+    }
+
+    @Test
+    void rejectsAQueryOverTheLengthLimit() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"" + "a".repeat(2001) + "\"}"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString()
+                .contains("longer than 2000");
+    }
+
+    @Test
     void leavesOutChunksThatAreNotTheLatestVersion() {
         assertThat(mvc.post()
                         .uri("/retrieve")
@@ -114,21 +154,66 @@ class RetrievalControllerIT {
     }
 
     @Test
-    void rejectsAVersionFilterWithTwoValues() {
+    void twoValuesOfVersionSearchBothVersions() {
         assertThat(mvc.post()
                         .uri("/retrieve")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"query\":\"x\",\"rawFilters\":{\"version\":[\"0\",\"1\"]}}"))
-                .hasStatus(400);
+                        .content("{\"query\":\"how often do passwords rotate per policy\",\"topN\":10,"
+                                + "\"rawFilters\":{\"version\":[\"0\",\"1\"]}}"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.chunks.length()")
+                .isEqualTo(4);
     }
 
     @Test
-    void rejectsFiltersUntilStory3Task1() {
+    void combinesFieldsWithAndAndValuesWithOr() {
         assertThat(mvc.post()
                         .uri("/retrieve")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"query\":\"x\",\"rawFilters\":{\"source\":[\"a.pdf\"]}}"))
-                .hasStatus(400);
+                        .content("{\"query\":\"policy\",\"topN\":10,\"rawFilters\":{"
+                                + "\"source\":[\"policy.pdf\",\"other.pdf\"],\"page[gte]\":[\"2\"]}}"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat()
+                            .extractingPath("$.chunks[*].page")
+                            .asArray()
+                            .containsExactlyInAnyOrder(2, 3);
+                    json.assertThat().extractingPath("$.chunks[*].version").isEqualTo(List.of("1", "1"));
+                });
+    }
+
+    @Test
+    void anOrFilterStillLeavesOutOldVersions() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"how often do passwords rotate per policy\",\"topN\":10,"
+                                + "\"rawFilters\":{\"page[lt]\":[\"2\",\"3\"]}}"))
+                .hasStatusOk()
+                .bodyJson()
+                .satisfies(json -> {
+                    json.assertThat().extractingPath("$.chunks[*].version").isEqualTo(List.of("1", "1"));
+                    json.assertThat()
+                            .extractingPath("$.chunks[*].page")
+                            .asArray()
+                            .containsExactlyInAnyOrder(1, 2);
+                });
+    }
+
+    @Test
+    void anUnknownFieldIs400AndListsTheValidFields() {
+        assertThat(mvc.post()
+                        .uri("/retrieve")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"query\":\"x\",\"rawFilters\":{\"is_latest\":[\"false\"]}}"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString()
+                .contains("unknown filter field 'is_latest'")
+                .contains("Valid fields: doc_id (eq, ne, in), page (eq, ne, gt, gte, lt, lte, in)");
     }
 
     @Test
@@ -151,7 +236,7 @@ class RetrievalControllerIT {
                         MetadataKeys.SOURCE,
                         "policy.pdf",
                         MetadataKeys.PAGE,
-                        1,
+                        index + 1,
                         MetadataKeys.CHUNK_INDEX,
                         index,
                         MetadataKeys.IS_LATEST,

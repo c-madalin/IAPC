@@ -12,7 +12,7 @@ Writes `eval/reports/latest.json` with the pipeline hash from `scripts/pipeline-
 
 ## Tasks
 
-- [ ] At least 30 question/source pairs including unanswerable ones (14 now). Story 4 Task 3 needs 10 out-of-scope
+- [ ] At least 30 question/source pairs including unanswerable ones (19 now). Story 4 Task 3 needs 10 out-of-scope
   questions.
 - [ ] recall@k, MRR and a faithfulness check. The current faithfulness check only verifies citations point at
   retrieved chunks. A stronger check (LLM judge on each claim, or sentence-level overlap) is the TODO.

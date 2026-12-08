@@ -133,6 +133,10 @@ services:
       SERVER_PORT: 8084
       EUREKA_INSTANCE_HOSTNAME: retrieval-pre
       RETRIEVAL_TOP_N: ${RETRIEVAL_TOP_N:-20}
+      ACRONYMS_FILE: file:/app/config/acronyms.yml
+    volumes:
+      # Edit the dictionary in the repo, then `docker compose restart retrieval-pre`. No rebuild needed.
+      - ./retrieval-pre/src/main/resources/acronyms.yml:/app/config/acronyms.yml:ro
     depends_on: *after-ingest-static
     healthcheck: *actuator-health
 
