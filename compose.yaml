@@ -151,6 +151,14 @@ services:
       EUREKA_INSTANCE_HOSTNAME: retrieval-post
       CHAT_MODEL: ${CHAT_MODEL:-qwen2.5:7b}
       RERANK_TOP_K: ${RERANK_TOP_K:-5}
+      RERANK_ENABLED: ${RERANK_ENABLED:-true}
+      RERANK_TIMEOUT: ${RERANK_TIMEOUT:-5s}
+      RERANK_MODEL_DIR: /app/models/ms-marco-MiniLM-L6-v2-233902d
+      # ONNX Runtime starts its usage telemetry client unless this is set. The code also turns events off.
+      ORT_DISABLE_TELEMETRY: "1"
+    volumes:
+      # The cross-encoder (90 MB) is downloaded on the first start and kept here.
+      - rerank-models:/app/models
     depends_on: *after-ingest-static
     healthcheck: *actuator-health
 
@@ -206,3 +214,4 @@ services:
 volumes:
   pgdata:
   ollama:
+  rerank-models:

@@ -23,8 +23,10 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Runs the golden set through the gateway. Retrieval metrics come from retrieval-pre directly so they measure
- * retrieval alone; refusal and citation checks come from the full /api/ask pipeline.
+ * Runs the golden set through the gateway. {@code recall_at_k} and {@code mrr} come from retrieval-pre directly, so
+ * they measure retrieval alone. {@code context_recall_at_k} and {@code context_mrr} use the chunks the answer was built
+ * from, in retrieval-post's order, so they show what reranking changed. Refusal and citation checks come from the full
+ * /api/ask pipeline.
  */
 public class EvalRunner {
 
@@ -78,19 +80,26 @@ public class EvalRunner {
 
             if (props.retrievalOnly()) {
                 return new EvalReport.QuestionResult(
-                        q.id(), q.answerable(), ranked, hit, rr, null, null, null, null, null);
+                        q.id(), q.answerable(), ranked, hit, rr, null, null, null, null, null, null, null, null);
             }
             AskResponse answer = client.post()
                     .uri("/api/ask")
                     .body(new AskRequest(q.question(), stages))
                     .retrieve()
                     .body(AskResponse.class);
+            List<String> context = answer.rankedChunks() == null
+                    ? List.of()
+                    : Metrics.distinctInOrder(
+                            answer.rankedChunks().stream().map(Chunk::docId).toList());
             return new EvalReport.QuestionResult(
                     q.id(),
                     q.answerable(),
                     ranked,
                     hit,
                     rr,
+                    context,
+                    q.answerable() && Metrics.hitAtK(context, q.expectedDocIds(), props.k()),
+                    q.answerable() ? Metrics.reciprocalRank(context, q.expectedDocIds(), props.k()) : 0.0,
                     answer.refused(),
                     answer.topSimilarity(),
                     citationsGrounded(answer),
@@ -99,7 +108,19 @@ public class EvalRunner {
         } catch (RuntimeException e) {
             log.error("Question {} failed", q.id(), e);
             return new EvalReport.QuestionResult(
-                    q.id(), q.answerable(), List.of(), false, 0.0, null, null, null, null, e.getMessage());
+                    q.id(),
+                    q.answerable(),
+                    List.of(),
+                    false,
+                    0.0,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    e.getMessage());
         }
     }
 
@@ -130,6 +151,18 @@ public class EvalRunner {
                         .map(EvalReport.QuestionResult::reciprocalRank)
                         .toList()));
         if (!props.retrievalOnly()) {
+            metrics.put(
+                    "context_recall_at_k",
+                    Metrics.mean(answerable.stream()
+                            .filter(r -> r.contextHit() != null)
+                            .map(r -> r.contextHit() ? 1.0 : 0.0)
+                            .toList()));
+            metrics.put(
+                    "context_mrr",
+                    Metrics.mean(answerable.stream()
+                            .map(EvalReport.QuestionResult::contextReciprocalRank)
+                            .filter(java.util.Objects::nonNull)
+                            .toList()));
             metrics.put(
                     "refusal_accuracy",
                     Metrics.mean(results.stream()

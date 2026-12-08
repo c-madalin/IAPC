@@ -53,7 +53,8 @@ dev: env ## Run one service on the host, the rest in Docker: make dev svc=retrie
 	set -a; source .env; set +a; \
 	  export SPRING_PROFILES_ACTIVE=hostdev SERVER_PORT=$(SERVICE_PORT_$(svc)) \
 	         OLLAMA_BASE_URL=$${OLLAMA_HOST_URL:-http://localhost:11434} \
-	         INGEST_RESOURCES=file:$(CURDIR)/resources/*.pdf INGEST_WATCH_DIR=$(CURDIR)/watch; \
+	         INGEST_RESOURCES=file:$(CURDIR)/resources/*.pdf INGEST_WATCH_DIR=$(CURDIR)/watch \
+	         ORT_DISABLE_TELEMETRY=1; \
 	  $(MVN) -pl $(svc) spring-boot:run
 
 build: ## Compile and package everything, no tests

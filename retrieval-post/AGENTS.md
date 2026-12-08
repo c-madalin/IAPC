@@ -7,8 +7,13 @@ cited answer or "I don't know".
 
 ## Code
 
-- `AnswerService`: skeleton takes the first `max-context-chunks` chunks, builds `CONTEXT [source, version, page]`
-  blocks and calls the chat model. Refuses without a model call when there are no chunks. Emits
+- `AnswerService`: reranks the candidates (Task 4.1), takes the first `max-context-chunks`, builds
+  `CONTEXT [source, version, page]` blocks and calls the chat model. A failed, slow or unloaded reranker keeps the
+  vector order.
+- `rerank/`: `Reranker` (the interface tests fake), `CrossEncoderReranker` (ONNX Runtime plus DJL's Hugging Face
+  tokenizer), `PinnedModel` (model id, revision and SHA-256 of each file), `ModelFiles` (download and checksum),
+  `RerankProperties` (`rag.rerank.*`). The real reranker bean is `@Lazy`; a `@Primary` fake in a test means it is
+  never created, so tests never download the model. Refuses without a model call when there are no chunks. Emits
   `rag.refusals` and `rag.llm.tokens`.
 - `ChatModelConfiguration`: Ollama chat model from `rag.answer.*`.
 - Neighbors: call retrieval-pre with `ServiceClients.forService(ServiceNames.RETRIEVAL_PRE)` and
@@ -16,7 +21,7 @@ cited answer or "I don't know".
 
 ## Tasks (full criteria in docs/epic-1-tasks.md)
 
-- [ ] 4.1 Cross-encoder reranker: wide top-N (20) to top-k (5); measured MRR or recall improvement on the golden set
+- [x] 4.1 Cross-encoder reranker: wide top-N (20) to top-k (5); measured MRR or recall improvement on the golden set
   (`--eval.rerank=false` vs `true`); pinned model version and documented latency; on failure keep the original order.
 - [ ] 4.2 Merge adjacent chunks by `chunk_index`, dedupe overlap, token budget, never cross documents; tests for the
   first chunk, last chunk and a single-chunk document.
@@ -29,8 +34,9 @@ no stage overwrites.
 
 The eval harness (Task 4.4) lives in the `eval` module; see its AGENTS.md.
 
-Ollama has no reranking API. Options: run a cross-encoder through ONNX Runtime or DJL in this service, or a small
-sidecar container. Pin the model version either way. Decide early, it affects the image size.
+The cross-encoder is `cross-encoder/ms-marco-MiniLM-L6-v2` at revision `233902d`, run in this JVM (decisions,
+2026-12-07). `CrossEncoderRerankerTest` runs the real model when `RERANK_TEST_MODEL_DIR` points at a folder with
+the two files; CI skips it.
 
 ## Tests
 

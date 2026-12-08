@@ -59,7 +59,8 @@ ingest-static runs them. Details are in
   `ollama-gpu` runs Ollama with NVIDIA passthrough, and `obs` runs `grafana/otel-lgtm` (Grafana, Prometheus, Loki,
   Tempo).
 - `compose.dev.yaml` publishes each service on 127.0.0.1 for `make dev`.
-- One `Dockerfile` builds every service image from the same build stage. The image runs as a non-root user.
+- One `Dockerfile` builds every service image from the same build stage. The image runs as a non-root user, and
+  `/app/models` belongs to that user so retrieval-post can cache its reranker model in a volume there.
 - The `Makefile` wraps everything (`make help`).
 - `.env.example` lists the settings. Only `POSTGRES_PASSWORD` and `VENDOR_WEBHOOK_SECRET` are required.
 

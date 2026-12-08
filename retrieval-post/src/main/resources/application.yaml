@@ -10,3 +10,10 @@ rag:
     ollama-base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
     chat-model: ${CHAT_MODEL:qwen2.5:7b}
     max-context-chunks: ${RERANK_TOP_K:5}
+  rerank:
+    enabled: ${RERANK_ENABLED:true}
+    model-dir: ${RERANK_MODEL_DIR:./models/ms-marco-MiniLM-L6-v2-233902d}
+    download: ${RERANK_MODEL_DOWNLOAD:true}
+    timeout: ${RERANK_TIMEOUT:5s}
+    max-length: ${RERANK_MAX_LENGTH:512}
+    threads: ${RERANK_THREADS:0}

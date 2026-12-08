@@ -26,5 +26,8 @@ watch/*
 !watch/.gitkeep
 *.log
 
+# Reranker model downloaded by retrieval-post in make dev
+models/
+
 # OS
 .DS_Store

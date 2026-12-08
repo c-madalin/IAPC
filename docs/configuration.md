@@ -20,7 +20,14 @@ The professor's notes used placeholder names like `APP_CHUNK_SIZE`; this table m
 | `RETRIEVAL_TOP_N` | `rag.retrieval.default-top-n` | retrieval-pre | `20` | Candidates before reranking |
 | `ACRONYMS_FILE` | `rag.retrieval.acronyms-file` | retrieval-pre | `classpath:acronyms.yml`; `file:/app/config/acronyms.yml` in Compose | Acronym dictionary (Story 3 Task 3), a Spring resource location. Compose mounts `retrieval-pre/src/main/resources/acronyms.yml` there, so an edit only needs `docker compose restart retrieval-pre`. A missing or malformed file stops the service at startup |
 | `RETRIEVAL_MAX_QUERY_LENGTH` | `rag.retrieval.max-query-length` | retrieval-pre | `2000` | Longer queries get a 400 before normalization runs |
-| `RERANK_TOP_K` (was `APP_RERANK_TOP_K`) | `rag.answer.max-context-chunks` | retrieval-post | `5` | Chunks in the prompt |
+| `RERANK_TOP_K` (was `APP_RERANK_TOP_K`) | `rag.answer.max-context-chunks` | retrieval-post | `5` | Chunks in the prompt, after reranking |
+| `RERANK_ENABLED` | `rag.rerank.enabled` | retrieval-post | `true` | Rerank when the request's `stages.rerank` is null |
+| `RERANK_TIMEOUT` | `rag.rerank.timeout` | retrieval-post | `5s` | Past this the candidates keep the vector order. 20 chunks take about 1.6 s on a Ryzen 5 5600H |
+| `RERANK_MODEL_DIR` | `rag.rerank.model-dir` | retrieval-post | `./models/ms-marco-MiniLM-L6-v2-233902d`; a volume under `/app/models` in Compose | Where the pinned cross-encoder files are kept. Point it at a folder with `model.onnx` and `tokenizer.json` to run without the network |
+| `RERANK_MODEL_DOWNLOAD` | `rag.rerank.download` | retrieval-post | `true` | Download missing model files from Hugging Face at the pinned revision on startup |
+| `RERANK_MAX_LENGTH` | `rag.rerank.max-length` | retrieval-post | `512` | Tokens per query and chunk pair. 256 cut the time for 20 chunks from 1.6 s to 0.56 s here, but drops the end of long chunks |
+| `RERANK_THREADS` | `rag.rerank.threads` | retrieval-post | `0` (up to 4) | ONNX Runtime threads. 6 was no faster than 4 here |
+| `ORT_DISABLE_TELEMETRY` | (ONNX Runtime) | retrieval-post | `1` in Compose and `make dev` | Stops ONNX Runtime's usage telemetry client. The code also turns telemetry events off |
 | `INGEST_BLOCK_PRIVATE_NETWORKS` (was `APP_INGEST_BLOCK_PRIVATE_NETWORKS`) | `rag.dynamic.block-private-networks` | ingest-dynamic | `true` | Refuses loopback, private, link-local (cloud metadata), CGNAT, multicast and IPv6 ULA addresses. Only tests turn it off |
 | `INGEST_HTTPS_ONLY` | `rag.dynamic.https-only` | ingest-dynamic | `true` | Applies to redirects too. Only tests turn it off |
 | `INGEST_ALLOWED_DOMAINS` | `rag.dynamic.allowed-domains` | ingest-dynamic | `en.wikipedia.org,www.cisa.gov,api.github.com,raw.githubusercontent.com` | Exact host names, comma separated. Checked before DNS and again for every redirect |
